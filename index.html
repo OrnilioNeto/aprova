@@ -2602,7 +2602,7 @@ function fmtDate(s){ if(!s) return '—'; const p=s.split('-'); return p[2]+'/'+
 function todayISO(){ const d=new Date(); const p=n=>(n<10?'0':'')+n; return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
 function qtdOf(s){ return Number(s.qtd)||0; }
 function subjMax(s){ return qtdOf(s) * s.weight; }
-function targetOf(s){ return cur().targets[s.id] != null ? Number(cur().targets[s.id]) : qtdOf(s)*0.7; }
+function targetOf(s){ const t = cur().targets || {}; return t[s.id] != null ? Number(t[s.id]) : qtdOf(s)*0.7; }
 function examMax(s){ return subjMax(s); }
 function examTotalQtd(){ return cur().subjects.reduce((a,s)=>a+qtdOf(s),0); }
 function examTotalMax(){ return cur().subjects.reduce((a,s)=>a+subjMax(s),0); }
@@ -3558,7 +3558,7 @@ function renderMetas(){
           </select>
         </div>
         <div><label>Questões na prova</label><input type="number" id="qt-${s.id}" value="${s.qtd||0}" min="0" step="1" onchange="saveQtd('${s.id}')"></div>
-        <div><label>Meta (acertos esperados)</label><input type="number" id="tg-${s.id}" value="${targetOf(s)}" min="0" step="any" onchange="saveMeta('${s.id}')"></div>
+        <div><label>Meta (acertos esperados)</label><input type="number" id="tg-${s.id}" value="${targetOf(s)}" min="0" step="any" oninput="setMetaValue('${s.id}', this.value)" onchange="saveMeta('${s.id}')" onkeydown="if(event.key==='Enter'){this.blur()}"></div>
         <div><label>Grupo</label>
           <select id="gr-${s.id}" onchange="saveGrupo('${s.id}')">
             <option value="" ${!s.grupo?'selected':''}>— sem grupo —</option>
@@ -3715,11 +3715,25 @@ function applySyncMetas(){
   if(ignoradas) partes.push(ignoradas+' ignorada(s)');
   alert('Sincronização concluída.'+(partes.length?'\n'+partes.join(' · '):'\nNenhuma alteração.'));
 }
-function saveMeta(id){
-  const tg = parseFloat(document.getElementById('tg-'+id).value);
+let metaSaveTimer = null;
+function setMetaValue(id, value, immediate){
   const s = cur().subjects.find(x=>x.id===id);
+  if(!s) return;
+  if(!cur().targets) cur().targets = {};
+  const tg = parseFloat(String(value == null ? '' : value).trim().replace(',', '.'));
   if(!isNaN(tg) && tg>=0) cur().targets[id] = tg; else delete cur().targets[id];
-  save();
+  clearTimeout(metaSaveTimer);
+  if(immediate){
+    metaSaveTimer = null;
+    save();
+  } else {
+    // Digitar salva o estado na hora; a gravação no cache/nuvem é agrupada.
+    metaSaveTimer = setTimeout(()=>{ metaSaveTimer = null; save(); }, 300);
+  }
+}
+function saveMeta(id){
+  const el = document.getElementById('tg-'+id);
+  if(el) setMetaValue(id, el.value, true);
   renderAll();
 }
 function abbrev(name){

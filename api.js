@@ -317,35 +317,54 @@ async function compressStateGz(stateObj){
   }catch(e){ console.error('compressStateGz erro:', e); return null; }
 }
 
+let pushInFlight = null;
+let pushQueued = false;
 async function pushState(){
   if(!apiReady() || !currentUser || !state) return false;
-  if(!state._dbgId) state._dbgId = Math.random().toString(36).slice(2);
-  // Tenta payload comprimido (backend novo). Se o backend antigo não entender, cai para envio completo.
-  const trySend = async (body) => {
-    const r = await apiCall('state', { method:'PUT', body: body });
-    console.log('pushState: resposta do servidor =', JSON.stringify(r));
-    return true;
-  };
-  try{
-    const gz = await compressStateGz({ data: state });
-    if(gz){
-      try{
-        await trySend({ gz: gz });
-        setSyncStatus('✓ salvo na nuvem');
-        return true;
-      }catch(e){
-        // Backend antigo ou erro de validação: tenta envio completo
-        console.warn('pushState: falha no envio comprimido, tentando completo:', e.message);
+  // Um PUT por vez: se dois envios concorrentes chegarem fora de ordem, o
+  // estado antigo pode sobrescrever o novo no servidor.
+  if(pushInFlight){
+    pushQueued = true;
+    return pushInFlight;
+  }
+  pushInFlight = (async () => {
+    if(!state._dbgId) state._dbgId = Math.random().toString(36).slice(2);
+    // Tenta payload comprimido (backend novo). Se o backend antigo não entender, cai para envio completo.
+    const trySend = async (body) => {
+      const r = await apiCall('state', { method:'PUT', body: body });
+      console.log('pushState: resposta do servidor =', JSON.stringify(r));
+      return true;
+    };
+    try{
+      const gz = await compressStateGz({ data: state });
+      if(gz){
+        try{
+          await trySend({ gz: gz });
+          setSyncStatus('✓ salvo na nuvem');
+          return true;
+        }catch(e){
+          // Backend antigo ou erro de validação: tenta envio completo
+          console.warn('pushState: falha no envio comprimido, tentando completo:', e.message);
+        }
       }
+      await trySend({ data: state });
+      setSyncStatus('✓ salvo na nuvem');
+      return true;
+    }catch(e){
+      console.error('API push:', e.message, e);
+      if(e.status === 401){ handleExpiredSession(); return false; }
+      setSyncStatus(e.offline ? '⚠ offline' : '⚠ não sincronizou: ' + (e.message||''));
+      return false;
     }
-    await trySend({ data: state });
-    setSyncStatus('✓ salvo na nuvem');
-    return true;
-  }catch(e){
-    console.error('API push:', e.message, e);
-    if(e.status === 401){ handleExpiredSession(); return false; }
-    setSyncStatus(e.offline ? '⚠ offline' : '⚠ não sincronizou: ' + (e.message||''));
-    return false;
+  })();
+  try{
+    return await pushInFlight;
+  }finally{
+    pushInFlight = null;
+    if(pushQueued){
+      pushQueued = false;
+      queueSync();
+    }
   }
 }
 
@@ -360,6 +379,23 @@ function queueSync(){
     syncDirty = false;
     pushState();
   }, 300);
+}
+
+function serverTimestamp(value){
+  if(value == null || value === '') return 0;
+  const raw = String(value).trim();
+  if(/^\d+$/.test(raw)){
+    const n = Number(raw);
+    return n < 1e12 ? n * 1000 : n;
+  }
+  // O backend grava "YYYY-MM-DD HH:MM:SS" em UTC (gmdate), sem timezone.
+  // Date.parse trataria isso como horário local e deixaria o servidor
+  // até 3h "no futuro" no Brasil, ignorando o cache local mais recente.
+  if(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(raw)){
+    return new Date(raw.replace(' ', 'T') + 'Z').getTime();
+  }
+  const ts = Date.parse(raw);
+  return isNaN(ts) ? 0 : ts;
 }
 
 async function loadCloudState(){
@@ -384,13 +420,13 @@ async function loadCloudState(){
       else if(parsed && parsed.concursos){ cached = parsed; cachedUpdated = 0; }
     }
   }catch(e){}
-  const serverTs = serverUpdated ? new Date(serverUpdated).getTime() : 0;
+  const serverTs = serverTimestamp(serverUpdated);
   console.log('loadCloudState: serverTs=', serverTs, 'cachedUpdated=', cachedUpdated, 'serverConcursos=', serverData && serverData.concursos ? serverData.concursos.length : null, 'cachedConcursos=', cached ? cached.concursos.length : null);
   if(serverData && serverData.concursos){
     const serverAgenda = (serverData.concursos.find(c=>c.id===serverData.currentConcursoId)||{}).estudo?.agenda;
     const cachedAgenda = (cached && cached.concursos.find(c=>c.id===cached.currentConcursoId)||{}).estudo?.agenda;
     console.log('loadCloudState: serverAgendaHoras=', serverAgenda ? Object.values(serverAgenda).reduce((a,d)=>a+Object.keys(d||{}).length,0) : null, 'cachedAgendaHoras=', cachedAgenda ? Object.values(cachedAgenda).reduce((a,d)=>a+Object.keys(d||{}).length,0) : null);
-    if(cached && cachedUpdated > serverTs + 1000){
+    if(cached && cachedUpdated > serverTs + 100){
       // cache local mais recente: prevalece e reenvia ao servidor
       state = normalizeState(cached);
       try{ localStorage.setItem(ck, JSON.stringify({ data: state, updated_at: cachedUpdated })); }catch(e){}
@@ -563,17 +599,22 @@ async function initAuth(){
     // Modo local: sem servidor, dados salvos apenas neste navegador.
     currentUser = null;
     const ck = cacheKey();
-    let cached = null;
+    let cached = null, cachedUpdated = 0;
     try{
       const raw = localStorage.getItem(ck);
-      if(raw) cached = JSON.parse(raw);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        // save() grava {data, updated_at}; versões antigas gravavam o state direto.
+        if(parsed && parsed.data && parsed.data.concursos){ cached = parsed.data; cachedUpdated = Number(parsed.updated_at) || 0; }
+        else if(parsed && parsed.concursos){ cached = parsed; }
+      }
     }catch(e){}
-    if(cached && cached.concursos){
+    if(cached){
       state = normalizeState(cached);
     } else {
       state = defaultState();
     }
-    try{ localStorage.setItem(ck, JSON.stringify(state)); }catch(e){}
+    try{ localStorage.setItem(ck, JSON.stringify({ data: state, updated_at: cachedUpdated || Date.now() })); }catch(e){}
     if(authScreen) authScreen.classList.add('dn');
     renderAuthHeader();
     renderAll();
