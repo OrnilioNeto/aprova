@@ -29,6 +29,324 @@
     aiApiKey: localStorage.getItem('aprova_ai_api_key') || ''
   };
 
+  // ===== SINCRONIZAÇÃO DO VADE MECUM COM O STATE DA NUVEM =====
+  function getEstadoApp(){
+    try {
+      if(typeof state !== 'undefined' && state && Array.isArray(state.concursos)) return state;
+    } catch(e){}
+    return null;
+  }
+
+  function getIdUsuarioAtual(){
+    try {
+      if(typeof currentUser !== 'undefined' && currentUser && currentUser.id) return String(currentUser.id);
+    } catch(e){}
+    return null;
+  }
+
+  function ensureVademecumEstado(){
+    const st = getEstadoApp();
+    if(!st) return null;
+    if(!st.vademecum || typeof st.vademecum !== 'object' || Array.isArray(st.vademecum)) st.vademecum = {};
+    const v = st.vademecum;
+    if(!Array.isArray(v.customizadas)) v.customizadas = [];
+    if(!v.rawLeis || typeof v.rawLeis !== 'object' || Array.isArray(v.rawLeis)) v.rawLeis = {};
+    if(!v.favoritos || typeof v.favoritos !== 'object' || Array.isArray(v.favoritos)) v.favoritos = {};
+    if(!v.selecoes || typeof v.selecoes !== 'object' || Array.isArray(v.selecoes)) v.selecoes = {};
+    if(!v.leitura || typeof v.leitura !== 'object' || Array.isArray(v.leitura)) v.leitura = {};
+    if(!v.editor || typeof v.editor !== 'object' || Array.isArray(v.editor)) v.editor = {};
+    return v;
+  }
+
+  function persistirVademecum(){
+    const v = ensureVademecumEstado();
+    if(!v) return;
+    v.atualizadoEm = new Date().toISOString();
+    if(typeof save === 'function'){
+      try { save(); } catch(e){ console.warn('persistirVademecum:', e); }
+    }
+  }
+
+  function lerCustomizadasLocal(){
+    try {
+      const parsed = JSON.parse(localStorage.getItem('aprova_leis_customizadas') || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch(e){ return []; }
+  }
+
+  function obterRawLei(leiId){
+    const v = ensureVademecumEstado();
+    if(v && v.rawLeis && typeof v.rawLeis[leiId] === 'string' && v.rawLeis[leiId]) return v.rawLeis[leiId];
+    try {
+      const raw = localStorage.getItem('aprova_lei_raw_' + leiId);
+      if(raw != null && raw !== '') return raw;
+    } catch(e){}
+    return null;
+  }
+
+  function gravarRawLei(leiId, raw){
+    try { localStorage.setItem('aprova_lei_raw_' + leiId, raw); } catch(e){ console.warn('Raw da lei não coube no localStorage:', e); }
+    const v = ensureVademecumEstado();
+    if(v) v.rawLeis[leiId] = raw;
+  }
+
+  function espelharVademecumNoLocal(v){
+    if(!v) return;
+    try { localStorage.setItem('aprova_leis_customizadas', JSON.stringify(v.customizadas || [])); } catch(e){}
+    try { localStorage.setItem('aprova_leis_favoritos', JSON.stringify(v.favoritos || {})); } catch(e){}
+    try { localStorage.setItem('aprova_leis_leitura', JSON.stringify(v.leitura || {})); } catch(e){}
+    try { localStorage.setItem('aprova_leis_editor', JSON.stringify(v.editor || {})); } catch(e){}
+    try {
+      const sel = v.selecoes || {};
+      Object.keys(sel).forEach(cId => {
+        try { localStorage.setItem('aprova_leis_selecao_' + cId, JSON.stringify(sel[cId] || {})); } catch(e){}
+      });
+    } catch(e){}
+    try {
+      const st = getEstadoApp();
+      (st && st.concursos || []).forEach(c => {
+        if(c && c.id && Array.isArray(c.leisAtivas)) {
+          try { localStorage.setItem('aprova_leis_ativas_' + c.id, JSON.stringify(c.leisAtivas)); } catch(e){}
+        }
+      });
+    } catch(e){}
+  }
+
+  function mergeFavoritosVademecum(v, dirtyRef){
+    let loc = null;
+    try {
+      const parsed = JSON.parse(localStorage.getItem('aprova_leis_favoritos') || '{}');
+      if(parsed && typeof parsed === 'object' && !Array.isArray(parsed)) loc = parsed;
+    } catch(e){}
+    if(!loc) return;
+    Object.keys(loc).forEach(leiId => {
+      const arr = Array.isArray(loc[leiId]) ? loc[leiId] : [];
+      if(!arr.length) return;
+      if(!Array.isArray(v.favoritos[leiId])){
+        v.favoritos[leiId] = arr.slice();
+        dirtyRef.dirty = true;
+      } else {
+        const cur = v.favoritos[leiId];
+        arr.forEach(a => { if(!cur.includes(a)){ cur.push(a); dirtyRef.dirty = true; } });
+      }
+    });
+  }
+
+  function mergeSelecoesVademecum(v, dirtyRef){
+    const chaves = [];
+    try {
+      for(let i = 0; i < localStorage.length; i++){
+        const k = localStorage.key(i);
+        if(k && k.startsWith('aprova_leis_selecao_')) chaves.push(k);
+      }
+    } catch(e){}
+    chaves.forEach(k => {
+      const cId = k.slice('aprova_leis_selecao_'.length);
+      let parsed = null;
+      try { parsed = JSON.parse(localStorage.getItem(k) || '{}'); } catch(e){}
+      if(!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      if(!v.selecoes[cId] || typeof v.selecoes[cId] !== 'object') v.selecoes[cId] = {};
+      const dest = v.selecoes[cId];
+      Object.keys(parsed).forEach(leiId => {
+        const arr = Array.isArray(parsed[leiId]) ? parsed[leiId] : [];
+        if(!arr.length) return;
+        if(!Array.isArray(dest[leiId])){ dest[leiId] = arr.slice(); dirtyRef.dirty = true; return; }
+        arr.forEach(a => { if(!dest[leiId].includes(a)){ dest[leiId].push(a); dirtyRef.dirty = true; } });
+      });
+    });
+  }
+
+  function mergeLeituraLei(dest, src, dirtyRef){
+    const out = (dest && typeof dest === 'object' && !Array.isArray(dest)) ? dest : {};
+    if(!out.lidos || typeof out.lidos !== 'object' || Array.isArray(out.lidos)) out.lidos = {};
+    if(!Array.isArray(out.history)) out.history = [];
+    if(!src || typeof src !== 'object') return out;
+    if(src.lidos && typeof src.lidos === 'object'){
+      Object.keys(src.lidos).forEach(k => {
+        if(!out.lidos[k] || String(src.lidos[k]) > String(out.lidos[k])){
+          if(out.lidos[k] !== src.lidos[k]) dirtyRef.dirty = true;
+          out.lidos[k] = src.lidos[k];
+        }
+      });
+    }
+    ['ultimo','posicao'].forEach(f => {
+      const a = out[f], b = src[f];
+      if(!a && b){ out[f] = b; dirtyRef.dirty = true; }
+      else if(a && b && String(b.em || '') > String(a.em || '')){ out[f] = b; dirtyRef.dirty = true; }
+    });
+    if(Array.isArray(src.history)){
+      const seen = new Set(out.history.map(h => String(h.em || '') + '|' + String(h.art || '') + '|' + String(h.tipo || '')));
+      src.history.forEach(h => {
+        const kk = String(h.em || '') + '|' + String(h.art || '') + '|' + String(h.tipo || '');
+        if(!seen.has(kk)){ out.history.push(h); seen.add(kk); dirtyRef.dirty = true; }
+      });
+      out.history.sort((a,b) => String(a.em || '').localeCompare(String(b.em || '')));
+      if(out.history.length > 200) out.history = out.history.slice(-200);
+    }
+    return out;
+  }
+
+  function mergeLeituraVademecum(v, dirtyRef){
+    let loc = null;
+    try {
+      const parsed = JSON.parse(localStorage.getItem('aprova_leis_leitura') || '{}');
+      if(parsed && typeof parsed === 'object' && !Array.isArray(parsed)) loc = parsed;
+    } catch(e){}
+    if(!loc) return;
+    Object.keys(loc).forEach(leiId => {
+      if(!loc[leiId] || typeof loc[leiId] !== 'object') return;
+      v.leitura[leiId] = mergeLeituraLei(v.leitura[leiId], loc[leiId], dirtyRef);
+    });
+  }
+
+  function mergeEditorLei(dest, src, dirtyRef){
+    const out = (dest && typeof dest === 'object' && !Array.isArray(dest)) ? dest : {};
+    if(!Array.isArray(out.marks)) out.marks = [];
+    if(!Array.isArray(out.caneta)) out.caneta = [];
+    if(!src || typeof src !== 'object') return out;
+    if(Array.isArray(src.marks)){
+      src.marks.forEach(m => {
+        if(!m || !m.id) return;
+        const idx = out.marks.findIndex(x => x && x.id === m.id);
+        if(idx < 0){ out.marks.push(m); dirtyRef.dirty = true; }
+        else if(String(m.editadoEm || m.em || '') > String(out.marks[idx].editadoEm || out.marks[idx].em || '')){
+          out.marks[idx] = m; dirtyRef.dirty = true;
+        }
+      });
+    }
+    if(Array.isArray(src.caneta)){
+      src.caneta.forEach(p => {
+        if(!p || !p.id) return;
+        if(!out.caneta.some(x => x && x.id === p.id)){ out.caneta.push(p); dirtyRef.dirty = true; }
+      });
+    }
+    return out;
+  }
+
+  function mergeEditorVademecum(v, dirtyRef){
+    let loc = null;
+    try {
+      const parsed = JSON.parse(localStorage.getItem('aprova_leis_editor') || '{}');
+      if(parsed && typeof parsed === 'object' && !Array.isArray(parsed)) loc = parsed;
+    } catch(e){}
+    if(!loc) return;
+    Object.keys(loc).forEach(leiId => {
+      if(!loc[leiId] || typeof loc[leiId] !== 'object') return;
+      if(!v.editor[leiId] || typeof v.editor[leiId] !== 'object') v.editor[leiId] = {};
+      Object.keys(loc[leiId]).forEach(artKey => {
+        v.editor[leiId][artKey] = mergeEditorLei(v.editor[leiId][artKey], loc[leiId][artKey], dirtyRef);
+      });
+    });
+  }
+
+  function mergeCustomVademecum(v, dirtyRef){
+    const loc = lerCustomizadasLocal();
+    const byId = new Map((v.customizadas || []).map(l => [l.id, l]));
+    loc.forEach(l => {
+      if(!l || !l.id) return;
+      const cur = byId.get(l.id);
+      if(!cur){
+        v.customizadas.push(l);
+        byId.set(l.id, l);
+        dirtyRef.dirty = true;
+      } else {
+        const tCur = Date.parse(cur.importadoEm || 0) || 0;
+        const tLoc = Date.parse(l.importadoEm || 0) || 0;
+        if(tLoc > tCur){
+          const idx = v.customizadas.indexOf(cur);
+          if(idx >= 0) v.customizadas[idx] = l;
+          byId.set(l.id, l);
+          dirtyRef.dirty = true;
+        }
+      }
+    });
+    const tentarRaw = (leiId) => {
+      if(!leiId || v.rawLeis[leiId]) return;
+      try {
+        const raw = localStorage.getItem('aprova_lei_raw_' + leiId);
+        if(raw != null && raw !== ''){ v.rawLeis[leiId] = raw; dirtyRef.dirty = true; }
+      } catch(e){}
+    };
+    loc.forEach(l => { if(l && l.id) tentarRaw(l.id); });
+    try {
+      for(let i = 0; i < localStorage.length; i++){
+        const k = localStorage.key(i);
+        if(k && k.startsWith('aprova_lei_raw_')) tentarRaw(k.slice('aprova_lei_raw_'.length));
+      }
+    } catch(e){}
+  }
+
+  function migrarAtivasLocaisParaConcursos(st){
+    let mudou = false;
+    (st && st.concursos || []).forEach(c => {
+      if(!c || !c.id) return;
+      try {
+        const parsed = JSON.parse(localStorage.getItem('aprova_leis_ativas_' + c.id) || '[]');
+        if(Array.isArray(parsed) && parsed.length){
+          if(!Array.isArray(c.leisAtivas) || !c.leisAtivas.length){
+            c.leisAtivas = parsed.slice();
+            mudou = true;
+          } else {
+            parsed.forEach(id => {
+              if(id && !c.leisAtivas.includes(id)){ c.leisAtivas.push(id); mudou = true; }
+            });
+          }
+        }
+      } catch(e){}
+    });
+    return mudou;
+  }
+
+  function mergeLegadoLocalEmVademecum(v, dirtyRef){
+    mergeCustomVademecum(v, dirtyRef);
+    mergeFavoritosVademecum(v, dirtyRef);
+    mergeSelecoesVademecum(v, dirtyRef);
+    mergeLeituraVademecum(v, dirtyRef);
+    mergeEditorVademecum(v, dirtyRef);
+  }
+
+  function sincronizarVademecumComEstado(){
+    const st = getEstadoApp();
+    if(!st) return null;
+    if(window.LEIS_STATE._vadeSyncRef === st) return ensureVademecumEstado();
+    window.LEIS_STATE._vadeSyncRef = st;
+    const v = ensureVademecumEstado();
+    const userId = getIdUsuarioAtual() || 'local';
+    const deviceKey = 'aprova_leis_sync_' + userId;
+    let deviceSynced = false;
+    try { deviceSynced = localStorage.getItem(deviceKey) === '1'; } catch(e){}
+    const jaMigrado = v._legadoMigrado === true;
+    let dirty = false;
+
+    if(!jaMigrado && !deviceSynced){
+      const dirtyRef = { dirty: false };
+      mergeLegadoLocalEmVademecum(v, dirtyRef);
+      const ativasMudou = migrarAtivasLocaisParaConcursos(st);
+      dirty = dirtyRef.dirty || ativasMudou;
+      try { localStorage.setItem(deviceKey, '1'); } catch(e){}
+    }
+    if(jaMigrado){
+      try { localStorage.setItem(deviceKey, '1'); } catch(e){}
+    }
+    if(dirty){
+      v._legadoMigrado = true;
+      v.atualizadoEm = new Date().toISOString();
+    }
+
+    // Estado da nuvem é a fonte da verdade a partir daqui
+    window.LEIS_STATE.favoritos = v.favoritos;
+    window.LEIS_STATE.leitura = v.leitura;
+    window.LEIS_STATE.editor = v.editor;
+
+    if(v._legadoMigrado === true){
+      espelharVademecumNoLocal(v);
+    }
+    if(dirty && typeof save === 'function'){
+      try { save(); } catch(e){ console.warn('sync vademecum save:', e); }
+    }
+    return v;
+  }
+
   // Funções de Persistência e Gerenciamento da Seleção Multi-Leis por Concurso
   function obterChaveSelecao(){
     const cId = (typeof curId === 'function') ? curId() : 'default';
@@ -36,6 +354,13 @@
   }
 
   window.carregarSelecao = function(){
+    const cId = (typeof curId === 'function') ? curId() : 'default';
+    const v = ensureVademecumEstado();
+    if(v && v._legadoMigrado === true){
+      const selCloud = (v.selecoes && v.selecoes[cId] && typeof v.selecoes[cId] === 'object' && !Array.isArray(v.selecoes[cId])) ? v.selecoes[cId] : {};
+      window.LEIS_STATE.selecao = selCloud;
+      return selCloud;
+    }
     try {
       const key = obterChaveSelecao();
       const raw = localStorage.getItem(key);
@@ -54,11 +379,19 @@
   };
 
   window.salvarSelecao = function(){
+    const cId = (typeof curId === 'function') ? curId() : 'default';
+    const sel = window.LEIS_STATE.selecao || {};
     try {
       const key = obterChaveSelecao();
-      localStorage.setItem(key, JSON.stringify(window.LEIS_STATE.selecao || {}));
+      localStorage.setItem(key, JSON.stringify(sel));
     } catch(e){
       console.warn('Erro ao salvar selecao de leis:', e);
+    }
+    const v = ensureVademecumEstado();
+    if(v){
+      if(!v.selecoes || typeof v.selecoes !== 'object' || Array.isArray(v.selecoes)) v.selecoes = {};
+      v.selecoes[cId] = sel;
+      persistirVademecum();
     }
     if(typeof window.atualizarBarraFlutuanteSelecao === 'function') window.atualizarBarraFlutuanteSelecao();
     atualizarBadgeSelecaoGlobal();
@@ -114,21 +447,32 @@
     return fallback;
   }
 
-  // Carregamento do catálogo de leis (base + customizadas do acervo)
+  // Carregamento do catálogo de leis (base + customizadas do acervo sincronizadas)
   async function carregarCatalogo(){
-    if(window.LEIS_STATE.carregado && window.LEIS_STATE.catalogo.length) return window.LEIS_STATE.catalogo;
-    let baseList = [];
-    try {
-      const res = await fetch('assets/leis/catalogo.json');
-      if(res.ok){
-        baseList = await res.json();
+    const v = sincronizarVademecumComEstado();
+    let baseList = window.LEIS_STATE._baseCatalogo;
+    if(!Array.isArray(baseList)){
+      baseList = [];
+      try {
+        const res = await fetch('assets/leis/catalogo.json');
+        if(res.ok){
+          baseList = await res.json();
+        }
+      } catch(e) {
+        console.warn('Erro ao carregar catalogo.json via fetch:', e);
       }
-    } catch(e) {
-      console.warn('Erro ao carregar catalogo.json via fetch:', e);
+      if(!Array.isArray(baseList)) baseList = [];
+      window.LEIS_STATE._baseCatalogo = baseList;
     }
-    const custom = JSON.parse(localStorage.getItem('aprova_leis_customizadas') || '[]');
-    const ids = new Set(baseList.map(l => l.id));
-    const merged = [...baseList, ...custom.filter(l => !ids.has(l.id))];
+    const stateCustom = (v && Array.isArray(v.customizadas)) ? v.customizadas : [];
+    const localCustom = lerCustomizadasLocal();
+    const idsCustom = new Set(stateCustom.filter(l => l && l.id).map(l => l.id));
+    const customCombinadas = stateCustom.slice();
+    localCustom.forEach(l => {
+      if(l && l.id && !idsCustom.has(l.id)){ customCombinadas.push(l); idsCustom.add(l.id); }
+    });
+    const idsBase = new Set(baseList.map(l => l.id));
+    const merged = [...baseList, ...customCombinadas.filter(l => l && l.id && !idsBase.has(l.id))];
     window.LEIS_STATE.catalogo = merged;
     window.LEIS_STATE.carregado = true;
     return merged;
@@ -231,6 +575,11 @@
     try {
       localStorage.setItem('aprova_leis_leitura', JSON.stringify(window.LEIS_STATE.leitura || {}));
     } catch(e){ console.warn('Erro ao salvar progresso de leitura:', e); }
+    const v = ensureVademecumEstado();
+    if(v){
+      v.leitura = window.LEIS_STATE.leitura || {};
+      persistirVademecum();
+    }
   }
 
   function getLeituraLei(leiId){
@@ -308,6 +657,11 @@
     try {
       localStorage.setItem('aprova_leis_editor', JSON.stringify(window.LEIS_STATE.editor || {}));
     } catch(e){ console.warn('Erro ao salvar anotações do Vade Mecum:', e); }
+    const v = ensureVademecumEstado();
+    if(v){
+      v.editor = window.LEIS_STATE.editor || {};
+      persistirVademecum();
+    }
   }
 
   function getAnotacoesArtigo(leiId, artKey, criar){
@@ -1424,7 +1778,7 @@
               <div class="lei-artigo-actions">
                 <button type="button" class="btn-lei-icon btn-lei-lido" onclick="toggleArtigoLido('${leiId}','${artKey}','${currentArtNum}')" title="Marcar este artigo como lido">✓ <span class="btn-lei-text">Li</span></button>
                 <button type="button" class="btn-lei-icon btn-lei-ate" onclick="marcarLeituraAteAqui('${leiId}','${artKey}','${currentArtNum}')" title="Marcar este artigo e todos os anteriores como lidos e salvar onde parei">📍 <span class="btn-lei-text">Li até aqui</span></button>
-                <button type="button" class="btn-lei-icon ${isFav?'active':''}" onclick="toggleFavoritoArtigo('${leiId}', '${currentArtNum}')" title="${isFav?'Remover dos artigos para revisão':'Marcar este artigo para revisão'}">⭐ <span class="btn-lei-text">Revisar</span></button>
+                <button type="button" class="btn-lei-icon btn-lei-fav ${isFav?'active':''}" onclick="toggleFavoritoArtigo('${leiId}', '${currentArtNum}')" title="${isFav?'Remover dos artigos para revisão':'Marcar este artigo para revisão'}">⭐ <span class="btn-lei-text">Revisar</span></button>
                 <button type="button" class="btn-lei-icon" onclick="copiarArtigoTexto('${leiId}', '${cleanId}', '${currentArtNum}')" title="Copiar texto oficial formatado">📋 <span class="btn-lei-text">Copiar</span></button>
                 <button type="button" class="btn-lei-icon" onclick="enviarArtigoTrilium('${leiId}', '${currentArtNum}')" title="Criar ou abrir anotação deste artigo no Trilium Notes">📝 <span class="btn-lei-text">Nota</span></button>
                 <button type="button" class="btn-lei-icon lei-btn-limpar-anot" style="display:none" onclick="limparAnotacoesArtigo('${leiId}','${artKey}')" title="Limpar grifos, riscos, comentários e traços deste artigo">🧽</button>
@@ -1585,6 +1939,7 @@
     if(!el) return;
 
     await carregarCatalogo();
+    window.carregarSelecao();
     const cat = window.LEIS_STATE.catalogo || [];
     const leisAtivasIds = window.obterLeisAtivas();
     const filtro = window.LEIS_STATE.filtroMateria;
@@ -2044,8 +2399,27 @@
       artigos_amostra: arts.slice(0, 15),
       artigos_todos: arts,
       toc: toc.slice(0, 40),
-      isCustom: true
+      isCustom: true,
+      importadoEm: new Date().toISOString()
     };
+  }
+
+  function registrarLeiCustomizada(novaLei, raw){
+    const custom = lerCustomizadasLocal();
+    const idx = custom.findIndex(l => l && l.id === novaLei.id);
+    if(idx >= 0) custom[idx] = novaLei;
+    else custom.push(novaLei);
+    try { localStorage.setItem('aprova_leis_customizadas', JSON.stringify(custom)); } catch(e){}
+    gravarRawLei(novaLei.id, raw);
+    const v = ensureVademecumEstado();
+    if(v){
+      const i2 = v.customizadas.findIndex(l => l && l.id === novaLei.id);
+      if(i2 >= 0) v.customizadas[i2] = novaLei;
+      else v.customizadas.push(novaLei);
+      v.rawLeis[novaLei.id] = raw;
+      persistirVademecum();
+    }
+    return v;
   }
 
   window.importarLeiDoArquivoMD = function(input){
@@ -2057,13 +2431,7 @@
         const raw = e.target.result;
         const novaLei = extrairInfoLeiMarkdown(raw, file.name);
 
-        // Salva nos customizados
-        const custom = JSON.parse(localStorage.getItem('aprova_leis_customizadas') || '[]');
-        const idx = custom.findIndex(l => l.id === novaLei.id);
-        if(idx >= 0) custom[idx] = novaLei;
-        else custom.push(novaLei);
-        localStorage.setItem('aprova_leis_customizadas', JSON.stringify(custom));
-        localStorage.setItem('aprova_lei_raw_' + novaLei.id, raw);
+        registrarLeiCustomizada(novaLei, raw);
 
         // Adiciona ao catálogo ativo
         const catIdx = window.LEIS_STATE.catalogo.findIndex(l => l.id === novaLei.id);
@@ -2092,10 +2460,7 @@
     if(!txt){ alert('Cole o conteúdo da lei no campo.'); return; }
     const novaLei = extrairInfoLeiMarkdown(txt, 'lei_colada_' + Date.now());
 
-    const custom = JSON.parse(localStorage.getItem('aprova_leis_customizadas') || '[]');
-    custom.push(novaLei);
-    localStorage.setItem('aprova_leis_customizadas', JSON.stringify(custom));
-    localStorage.setItem('aprova_lei_raw_' + novaLei.id, txt);
+    registrarLeiCustomizada(novaLei, txt);
 
     window.LEIS_STATE.catalogo.push(novaLei);
     const ativas = window.obterLeisAtivas();
@@ -2473,7 +2838,7 @@
 
     try {
       let rawText = '';
-      const customRaw = localStorage.getItem('aprova_lei_raw_' + lei.id);
+      const customRaw = obterRawLei(lei.id);
       if(customRaw){
         rawText = customRaw;
       } else {
@@ -2578,12 +2943,17 @@
       window.mostrarToastLeis(`⭐ Artigo ${artNum} marcado para revisão!`);
     }
     window.LEIS_STATE.favoritos[leiId] = favs;
-    localStorage.setItem('aprova_leis_favoritos', JSON.stringify(window.LEIS_STATE.favoritos));
+    try { localStorage.setItem('aprova_leis_favoritos', JSON.stringify(window.LEIS_STATE.favoritos)); } catch(e){}
+    const v = ensureVademecumEstado();
+    if(v){
+      v.favoritos = window.LEIS_STATE.favoritos || {};
+      persistirVademecum();
+    }
     
     const cleanId = 'art-' + String(artNum).toLowerCase().replace(/[^0-9a-z\-]/g, '');
     const card = document.getElementById(cleanId);
     if(card){
-      const btn = card.querySelector('.btn-lei-icon');
+      const btn = card.querySelector('.btn-lei-fav');
       if(btn) btn.classList.toggle('active', idx < 0);
     }
   };
@@ -3249,7 +3619,7 @@
     if(!lei) return {};
 
     let raw = '';
-    const custom = localStorage.getItem('aprova_lei_raw_' + leiId);
+    const custom = obterRawLei(leiId);
     if(custom){
       raw = custom;
     } else {
