@@ -29,6 +29,118 @@
     aiApiKey: localStorage.getItem('aprova_ai_api_key') || ''
   };
 
+  // Padrões de artigo: aceita Art. 1º, Art. 1º., Art. 3º-A, Art. 9-A, Art. 1.000,
+  // Art. 1.5.8.2.3, Art. 1.783-A e variações sem espaço ("Art.1.992").
+  // O rótulo canônico é a parte numérica + sufixo com hífen (ex.: "9-A", "1.5.8.2.3").
+  const RE_ARTIGO_LINHA = /^\s*\*\*(?:Art\.?|Artigo)\s*([0-9]+(?:\.[0-9]+)*)\s*[º°o]?\s*(-[A-Za-z0-9]+)?\s*\.?\s*\*\*\s*(?:[-–—.:]\s*)?(.*)$/i;
+  const RE_ARTIGO_INICIO = /^\s*\*\*(?:Art\.?|Artigo)\s*([0-9]+(?:\.[0-9]+)*)\s*[º°o]?\s*(-[A-Za-z0-9]+)?\s*\.?\s*\*\*/i;
+
+  function rotuloArtigoDeMatch(m){
+    return m ? (m[1] + (m[2] || '')).trim() : '';
+  }
+
+  function normalizarChaveArtigo(label){
+    let s = String(label || '').trim().toLowerCase().replace(/[º°]/g, '').replace(/\s+/g, '');
+    let suf = '';
+    const mSuf = s.match(/^(.*?)-([a-z0-9]+)$/);
+    let base = s;
+    if(mSuf){ base = mSuf[1]; suf = mSuf[2]; }
+    base = base.replace(/o$/, '');
+    let parts;
+    if(/^\d{1,3}(?:\.\d{3})+$/.test(base)){
+      parts = [Number(base.replace(/\./g, ''))];
+    } else {
+      parts = base.split('.').map(p => {
+        const n = Number(p);
+        return isNaN(n) ? 0 : n;
+      });
+    }
+    if(!parts.length) parts = [0];
+    return { parts, suf };
+  }
+
+  function compararArtigosNaturais(a, b){
+    const ka = normalizarChaveArtigo(a);
+    const kb = normalizarChaveArtigo(b);
+    const len = Math.max(ka.parts.length, kb.parts.length);
+    for(let i = 0; i < len; i++){
+      const va = i < ka.parts.length ? ka.parts[i] : -1;
+      const vb = i < kb.parts.length ? kb.parts[i] : -1;
+      if(va !== vb) return va - vb;
+    }
+    return ka.suf.localeCompare(kb.suf, 'pt-BR', { numeric: true });
+  }
+
+  function ordenarArtigosLeiNoContainer(container){
+    if(!container) return;
+    const ordenarRun = (run) => {
+      if(run.length < 2) return;
+      const ordenados = run.slice().sort((a, b) => compararArtigosNaturais(a.dataset.artigo, b.dataset.artigo));
+      if(ordenados.every((el, i) => el === run[i])) return;
+      const parent = run[0].parentNode;
+      const nextEl = run[run.length - 1].nextElementSibling || null;
+      run.forEach(el => el.remove());
+      const frag = document.createDocumentFragment();
+      ordenados.forEach(el => frag.appendChild(el));
+      if(nextEl && nextEl.parentNode === parent) parent.insertBefore(frag, nextEl);
+      else parent.appendChild(frag);
+    };
+    let run = [];
+    Array.from(container.children).forEach(el => {
+      if(el.classList && el.classList.contains('lei-artigo-card')){
+        run.push(el);
+      } else {
+        ordenarRun(run);
+        run = [];
+      }
+    });
+    ordenarRun(run);
+  }
+
+  function extrairRotulosArtigosTexto(rawText){
+    const grupos = [];
+    let atual = [];
+    (rawText || '').split('\n').forEach(lineRaw => {
+      const line = lineRaw.trim();
+      if(!line) return;
+      if(line.startsWith('#')){
+        if(atual.length){ grupos.push(atual); atual = []; }
+        return;
+      }
+      const m = line.match(RE_ARTIGO_LINHA);
+      if(m) atual.push(rotuloArtigoDeMatch(m));
+    });
+    if(atual.length) grupos.push(atual);
+    const out = [];
+    grupos.forEach(g => {
+      g.slice().sort(compararArtigosNaturais).forEach(a => out.push(a));
+    });
+    return out;
+  }
+
+  function atualizarArtigosLeisCustomizadas(v){
+    if(!v) return false;
+    let mudou = false;
+    (v.customizadas || []).forEach(l => {
+      if(!l || !l.id) return;
+      let raw = (v.rawLeis && v.rawLeis[l.id]) || '';
+      if(!raw){
+        try { raw = localStorage.getItem('aprova_lei_raw_' + l.id) || ''; } catch(e){}
+      }
+      if(!raw) return;
+      const arts = extrairRotulosArtigosTexto(raw);
+      const antes = Array.isArray(l.artigos_todos) ? l.artigos_todos : null;
+      if(l._artigosRev !== 2 || !antes || l.total_artigos !== arts.length){
+        l.total_artigos = arts.length;
+        l.artigos_todos = arts;
+        l.artigos_amostra = arts.slice(0, 15);
+        l._artigosRev = 2;
+        mudou = true;
+      }
+    });
+    return mudou;
+  }
+
   // ===== SINCRONIZAÇÃO DO VADE MECUM COM O STATE DA NUVEM =====
   function getEstadoApp(){
     try {
@@ -477,7 +589,7 @@
 
   function obterTodosArtigosDaLei(lei){
     if(Array.isArray(lei.artigos_todos) && lei.artigos_todos.length){
-      return lei.artigos_todos;
+      return lei.artigos_todos.slice().sort(compararArtigosNaturais);
     }
     const container = document.getElementById('lei-text-container');
     if(container){
@@ -499,6 +611,11 @@
   // Carregamento do catálogo de leis (base + customizadas do acervo sincronizadas)
   async function carregarCatalogo(){
     const v = sincronizarVademecumComEstado();
+    if(v && atualizarArtigosLeisCustomizadas(v)){
+      v.atualizadoEm = new Date().toISOString();
+      espelharVademecumNoLocal(v);
+      if(typeof save === 'function'){ try { save(); } catch(e){} }
+    }
     let baseList = window.LEIS_STATE._baseCatalogo;
     if(!Array.isArray(baseList)){
       baseList = [];
@@ -1719,8 +1836,8 @@
         const l = lines[j].trim();
         if(!l) continue;
         if(l.startsWith('#')) return null;
-        const m = l.match(/^\s*\*\*(?:Art\.|Artigo)\s*([0-9]+[A-Za-z\-]*(?:-[A-Za-z0-9]+)?)[ºo\.]?\*\*/i);
-        if(m) return m[1];
+        const m = l.match(RE_ARTIGO_INICIO);
+        if(m) return rotuloArtigoDeMatch(m);
         if(l.startsWith('*(') && (l.toLowerCase().includes('nome jurídico') || l.toLowerCase().includes('denominação'))) continue;
         break;
       }
@@ -1796,15 +1913,15 @@
         continue;
       }
 
-      // Detecção de Artigos: **Art. 1º**, **Art. 121.**, **Artigo 147-A**, etc.
-      const artMatch = line.match(/^\s*\*\*(?:Art\.|Artigo)\s*([0-9]+[A-Za-z\-]*(?:-[A-Za-z0-9]+)?)[ºo\.]?\*\*\s*(?:[-–—.]\s*)?(.*)$/i);
+      // Detecção de Artigos: **Art. 1º**, **Art. 121.**, **Art. 1.000.**, **Art. 8º-A.**, **Art. 1.5.8.2.3** etc.
+      const artMatch = line.match(RE_ARTIGO_LINHA);
       if(artMatch){
         fecharArtigoSeAberto();
         inArtigo = true;
-        currentArtNum = artMatch[1].trim();
+        currentArtNum = rotuloArtigoDeMatch(artMatch);
         const cleanId = 'art-' + currentArtNum.toLowerCase().replace(/[^0-9a-z\-]/g, '');
         const artTag = formatarNumeroArtigo(currentArtNum);
-        const resto = artMatch[2] ? artMatch[2].trim() : '';
+        const resto = artMatch[3] ? artMatch[3].trim() : '';
         const isFav = favs.includes(currentArtNum);
         const isSel = selArr.includes(currentArtNum);
         const rubrica = pendingEpigrafe;
@@ -2421,12 +2538,7 @@
     const icone = uf ? '☀️' : '⚖️';
 
     // Detecção de Artigos
-    const artRegex = /^\s*\*\*(?:Art\.|Artigo)\s*([0-9]+[A-Za-z\-]*(?:-[A-Za-z0-9]+)?)[ºo\.]?\*\*/gim;
-    const arts = [];
-    let m;
-    while((m = artRegex.exec(text)) !== null){
-      arts.push(m[1].trim());
-    }
+    const arts = extrairRotulosArtigosTexto(text);
 
     // Detecção de Sumário (TOC)
     const toc = [];
@@ -2458,6 +2570,7 @@
       artigos_todos: arts,
       toc: toc.slice(0, 40),
       isCustom: true,
+      _artigosRev: 2,
       importadoEm: new Date().toISOString()
     };
   }
@@ -2826,6 +2939,7 @@
     const container = document.getElementById('lei-text-container');
     if(!container) return;
     const leiId = lei.id;
+    ordenarArtigosLeiNoContainer(container);
     capturarCorposLimpos(leiId);
     sincronizarCheckboxesLeitor(leiId);
     sincronizarLeituraLeitor(leiId);
@@ -3646,12 +3760,12 @@
         }
         continue;
       }
-      const m = l.match(/^\s*\*\*(?:Art\.|Artigo)\s*([0-9]+[A-Za-z\-]*(?:-[A-Za-z0-9]+)?)[ºo\.]?\*\*\s*(?:[-–—.]\s*)?(.*)$/i);
+      const m = l.match(RE_ARTIGO_LINHA);
       if(m){
         if(curArt){
           result[curArt] = { lines: curLines, rubrica: pendingRubrica };
         }
-        curArt = m[1].trim();
+        curArt = rotuloArtigoDeMatch(m);
         curLines = [l];
         pendingRubrica = '';
         continue;
