@@ -305,6 +305,52 @@
     mergeEditorVademecum(v, dirtyRef);
   }
 
+  function recuperarLeisDosRawsLocais(v, dirtyRef){
+    const recuperadas = [];
+    if(!v) return recuperadas;
+    const chaves = [];
+    try {
+      for(let i = 0; i < localStorage.length; i++){
+        const k = localStorage.key(i);
+        if(k && k.startsWith('aprova_lei_raw_')) chaves.push(k);
+      }
+    } catch(e){}
+    chaves.forEach(k => {
+      const leiId = k.slice('aprova_lei_raw_'.length);
+      if(!leiId) return;
+      let raw = '';
+      try { raw = localStorage.getItem(k) || ''; } catch(e){}
+      if(!raw) return;
+      let mudouAlgo = false;
+      if(!v.rawLeis[leiId]){
+        v.rawLeis[leiId] = raw;
+        mudouAlgo = true;
+      }
+      const existente = (v.customizadas || []).find(l => l && l.id === leiId);
+      if(!existente){
+        const baseIds = new Set((window.LEIS_STATE._baseCatalogo || []).map(l => l.id));
+        if(leiId.startsWith('usr_') || !baseIds.has(leiId)){
+          try {
+            const meta = extrairInfoLeiMarkdown(raw, leiId, leiId);
+            meta.recuperadoEm = new Date().toISOString();
+            v.customizadas.push(meta);
+            recuperadas.push(meta);
+            mudouAlgo = true;
+            const st = getEstadoApp();
+            const cAtual = st && ((st.concursos || []).find(c => c.id === st.currentConcursoId) || (st.concursos || [])[0]);
+            if(cAtual && Array.isArray(cAtual.leisAtivas) && cAtual.leisAtivas.length && !cAtual.leisAtivas.includes(leiId)){
+              cAtual.leisAtivas.push(leiId);
+            }
+          } catch(e){
+            console.warn('Recuperar lei do texto local falhou:', leiId, e);
+          }
+        }
+      }
+      if(mudouAlgo) dirtyRef.dirty = true;
+    });
+    return recuperadas;
+  }
+
   function sincronizarVademecumComEstado(){
     const st = getEstadoApp();
     if(!st) return null;
@@ -312,37 +358,40 @@
     window.LEIS_STATE._vadeSyncRef = st;
     const v = ensureVademecumEstado();
     const userId = getIdUsuarioAtual() || 'local';
-    const deviceKey = 'aprova_leis_sync_' + userId;
+    const deviceKey = 'aprova_leis_sync_v2_' + userId;
     let deviceSynced = false;
     try { deviceSynced = localStorage.getItem(deviceKey) === '1'; } catch(e){}
-    const jaMigrado = v._legadoMigrado === true;
-    let dirty = false;
+    const dirtyRef = { dirty: false };
+    const recuperadas = recuperarLeisDosRawsLocais(v, dirtyRef);
 
-    if(!jaMigrado && !deviceSynced){
-      const dirtyRef = { dirty: false };
+    if(!deviceSynced){
       mergeLegadoLocalEmVademecum(v, dirtyRef);
-      const ativasMudou = migrarAtivasLocaisParaConcursos(st);
-      dirty = dirtyRef.dirty || ativasMudou;
+      if(migrarAtivasLocaisParaConcursos(st)) dirtyRef.dirty = true;
       try { localStorage.setItem(deviceKey, '1'); } catch(e){}
+    } else {
+      // Mantém leis importadas/recuperadas locais sempre unidas ao estado (nunca apaga)
+      mergeCustomVademecum(v, dirtyRef);
     }
-    if(jaMigrado){
-      try { localStorage.setItem(deviceKey, '1'); } catch(e){}
-    }
+
+    const dirty = dirtyRef.dirty;
     if(dirty){
       v._legadoMigrado = true;
       v.atualizadoEm = new Date().toISOString();
     }
 
-    // Estado da nuvem é a fonte da verdade a partir daqui
+    // Estado da nuvem + merges locais é a fonte da verdade a partir daqui
     window.LEIS_STATE.favoritos = v.favoritos;
     window.LEIS_STATE.leitura = v.leitura;
     window.LEIS_STATE.editor = v.editor;
 
-    if(v._legadoMigrado === true){
-      espelharVademecumNoLocal(v);
-    }
+    espelharVademecumNoLocal(v);
     if(dirty && typeof save === 'function'){
       try { save(); } catch(e){ console.warn('sync vademecum save:', e); }
+    }
+    if(recuperadas.length && window.mostrarToastLeis){
+      const nomes = recuperadas.map(l => l.nome).filter(Boolean);
+      const msg = `♻️ ${recuperadas.length} lei(s) importada(s) recuperada(s): ${nomes.join(', ')}`;
+      setTimeout(() => { try { window.mostrarToastLeis(msg); } catch(e){} }, 900);
     }
     return v;
   }
@@ -356,7 +405,7 @@
   window.carregarSelecao = function(){
     const cId = (typeof curId === 'function') ? curId() : 'default';
     const v = ensureVademecumEstado();
-    if(v && v._legadoMigrado === true){
+    if(v && getEstadoApp()){
       const selCloud = (v.selecoes && v.selecoes[cId] && typeof v.selecoes[cId] === 'object' && !Array.isArray(v.selecoes[cId])) ? v.selecoes[cId] : {};
       window.LEIS_STATE.selecao = selCloud;
       return selCloud;
@@ -1964,6 +2013,7 @@
     // Leis consideradas ativas para este concurso
     let leisAtivas = cat.filter(l => leisAtivasIds.includes(l.id));
     if(!leisAtivas.length) leisAtivas = cat; // Fallback se tudo desmarcado
+    const leisAtivasDesconhecidas = leisAtivasIds.filter(id => !cat.some(l => l && l.id === id));
 
     let leisFiltradas = leisAtivas.filter(lei => {
       let matchMat = false;
@@ -2051,6 +2101,14 @@
           <button class="btn ghost sm" onclick="abrirModalMeusArtigos()" style="border-color:var(--accent);color:var(--text);font-weight:700" title="Ver caderno de artigos selecionados para PDF e IA">📦 Meus Artigos (<span id="lei-total-selecionados-badge">${contarTotalSelecionados()}</span>)</button>
         </div>
       </div>
+
+      <!-- Aviso de leis ativas que não estão no catálogo deste dispositivo -->
+      ${leisAtivasDesconhecidas.length ? `
+        <div class="meus-art-warning" style="margin-bottom:14px">
+          ⚠️ <b>Leis ativas sem conteúdo disponível neste dispositivo:</b> ${leisAtivasDesconhecidas.map(id => '<code>' + escapeHtml(id) + '</code>').join(', ')}.<br>
+          <span style="font-size:11.5px">Reimporte o arquivo <code>.md</code> dessas leis no botão <b>⚙️ Selecionar Leis</b> ou abra o notebook onde elas foram importadas para sincronizar o texto.</span>
+        </div>
+      ` : ''}
 
       <!-- Barra de Busca Rápida -->
       <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -2338,7 +2396,7 @@
   };
 
   // IMPORTAÇÃO DE LEIS DO ACERVO LEIS-BR-MAIN
-  function extrairInfoLeiMarkdown(rawText, fileName){
+  function extrairInfoLeiMarkdown(rawText, fileName, forcedId){
     const text = rawText || '';
     const meta = {};
     if(text.startsWith('---')){
@@ -2355,9 +2413,9 @@
       }
     }
     const baseName = (fileName || 'lei').replace(/\.md$/i, '');
-    const cleanId = 'usr_' + baseName.toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 30);
-    const titulo = meta.titulo || (text.match(/^#\s+(.+)$/m) ? text.match(/^#\s+(.+)$/m)[1] : baseName);
-    const numero = meta.numero ? ((meta.tipo ? meta.tipo + ' nº ' : 'Lei ') + meta.numero) : baseName;
+    const cleanId = forcedId || ('usr_' + baseName.toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 30));
+    const titulo = meta.titulo || (text.match(/^#\s+(.+)$/m) ? text.match(/^#\s+(.+)$/m)[1].replace(/\*\*/g, '').trim() : baseName);
+    const numero = meta.numero ? ((meta.tipo ? meta.tipo + ' nº ' : 'Lei ') + meta.numero) : (titulo && titulo !== baseName ? titulo : baseName);
     const uf = meta.uf ? meta.uf.toUpperCase() : '';
     const categoria = uf ? ('Estadual ' + uf) : (meta.esfera || 'Federal');
     const icone = uf ? '☀️' : '⚖️';
