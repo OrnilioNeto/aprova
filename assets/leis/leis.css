@@ -1320,3 +1320,537 @@ body.theme-light .lei-art-pill.selected {
   color: var(--red);
 }
 
+/* ============================================================
+   PROGRESSO DE LEITURA (LIDOS, MARCO "LI ATÉ AQUI", DATAS)
+   ============================================================ */
+.lei-artigo-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.btn-lei-icon.btn-lei-lido.active {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.btn-lei-icon.btn-lei-ate.active {
+  background: rgba(96, 165, 250, 0.18);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.btn-lei-icon.lei-btn-limpar-anot:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.lei-lido-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--green);
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+body.theme-light .lei-lido-badge {
+  background: rgba(5, 150, 105, 0.08);
+  border-color: rgba(5, 150, 105, 0.3);
+}
+
+.lei-artigo-card.lei-art-lido {
+  border-color: rgba(52, 211, 153, 0.38);
+}
+
+.lei-artigo-card.lei-art-marco {
+  border-color: rgba(52, 211, 153, 0.7) !important;
+  box-shadow: inset 3px 0 0 var(--green), 0 4px 16px rgba(52, 211, 153, 0.12);
+}
+
+.lei-progress-track {
+  height: 7px;
+  width: 100%;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.lei-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--green), var(--accent2));
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+
+.lei-reading-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 18px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.lei-reading-info {
+  flex: 1 1 240px;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lei-reading-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+}
+
+.lei-reading-title {
+  font-weight: 800;
+  color: var(--text);
+}
+
+.lei-reading-last {
+  color: var(--muted);
+}
+
+.lei-reading-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.lei-card-progress {
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lei-card-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.lei-card-progress-head span:last-child {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.lei-card-continue {
+  align-self: flex-start;
+  padding: 3px 8px;
+  font-size: 11px;
+  border-color: rgba(52, 211, 153, 0.5);
+  color: var(--green);
+}
+
+body.theme-light .lei-card-continue {
+  color: #047857;
+  border-color: rgba(5, 150, 105, 0.45);
+}
+
+/* ============================================================
+   MODAL DE PROGRESSO / HISTÓRICO DE LEITURA
+   ============================================================ */
+#lei-progresso-modal {
+  display: none;
+}
+
+#lei-progresso-modal.lei-modal-open {
+  display: block !important;
+}
+
+.lei-prog-law {
+  background: var(--card2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.lei-prog-law-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lei-prog-law-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.lei-hist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.lei-hist-item {
+  display: flex;
+  gap: 10px;
+  font-size: 11.5px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.lei-hist-item:last-child {
+  border-bottom: none;
+}
+
+.lei-hist-date {
+  color: var(--muted);
+  white-space: nowrap;
+  min-width: 125px;
+}
+
+.lei-hist-desc {
+  color: var(--text);
+}
+
+/* ============================================================
+   EDITOR DE ESTUDO DO LEITOR (GRIFAR, RISCAR, COMENTAR, CANETA)
+   ============================================================ */
+.lei-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  padding: 6px 14px;
+  background: var(--card2);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  z-index: 9;
+}
+
+.lei-editor-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-right: 2px;
+}
+
+.lei-editor-bar .lei-ed-sep {
+  width: 1px;
+  height: 22px;
+  background: var(--border);
+  margin: 0 2px;
+}
+
+.lei-ed-tool {
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 5px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.lei-ed-tool:hover {
+  color: var(--text);
+  border-color: #33456b;
+}
+
+body.theme-light .lei-ed-tool:hover {
+  border-color: var(--accent);
+}
+
+.lei-ed-tool.active {
+  background: rgba(139, 92, 246, 0.2);
+  color: var(--text);
+  border-color: var(--accent);
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.28);
+}
+
+.lei-ed-tool.active[data-tool="destaque"] {
+  background: rgba(251, 191, 36, 0.16);
+  color: var(--amber);
+  border-color: var(--amber);
+}
+
+.lei-ed-tool.active[data-tool="riscar"] {
+  background: rgba(248, 113, 113, 0.14);
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.lei-ed-tool.active[data-tool="comentar"] {
+  background: rgba(96, 165, 250, 0.15);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+
+.lei-ed-tool.active[data-tool="caneta"] {
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--green);
+  border-color: var(--green);
+}
+
+.lei-ed-tool.active[data-tool="borracha"] {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  border-color: var(--text);
+}
+
+body.theme-light .lei-ed-tool.active[data-tool="borracha"] {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: #334155;
+}
+
+.lei-ed-colors {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.lei-ed-color {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.lei-ed-color:hover {
+  transform: scale(1.15);
+}
+
+.lei-ed-color.active {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.35);
+}
+
+.lei-ed-sizes {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.lei-ed-sizes button {
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: 0.15s;
+}
+
+.lei-ed-sizes button:hover {
+  border-color: var(--accent);
+}
+
+.lei-ed-sizes button.active {
+  border-color: var(--accent);
+  background: rgba(139, 92, 246, 0.15);
+  color: var(--text);
+}
+
+.lei-ed-sizes button span {
+  display: block;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Marcas do usuário dentro do texto da lei */
+.lei-artigo-body {
+  position: relative;
+}
+
+.lei-user-mark {
+  border-radius: 2px;
+  padding: 0 1px;
+  transition: filter 0.12s;
+}
+
+.lei-user-mark.lei-destaque {
+  color: inherit;
+}
+
+.lei-user-mark.lei-riscado {
+  text-decoration: line-through;
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 2px;
+  opacity: 0.88;
+}
+
+.lei-user-mark.lei-comentario {
+  background: rgba(96, 165, 250, 0.12);
+  border-bottom: 2px dotted var(--blue);
+  cursor: pointer;
+}
+
+.lei-user-mark.lei-comentario::after {
+  content: "💬";
+  font-size: 0.65em;
+  vertical-align: super;
+  margin-left: 1px;
+  opacity: 0.9;
+}
+
+.lei-tool-borracha .lei-user-mark {
+  cursor: pointer;
+  filter: brightness(1.12);
+  outline: 1px dashed rgba(248, 113, 113, 0.55);
+  outline-offset: 1px;
+}
+
+.lei-tool-borracha .lei-user-mark:hover {
+  filter: brightness(1.3);
+}
+
+.lei-anotacoes-ocultas .lei-user-mark {
+  background: transparent !important;
+  text-decoration: none !important;
+  border-bottom-color: transparent !important;
+  color: inherit !important;
+  outline: none !important;
+}
+
+.lei-anotacoes-ocultas .lei-user-mark.lei-comentario::after {
+  display: none;
+}
+
+.lei-anotacoes-ocultas .lei-svg-overlay path {
+  opacity: 0 !important;
+}
+
+/* Overlay da caneta livre */
+.lei-svg-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 25;
+  overflow: visible;
+}
+
+.lei-svg-overlay path {
+  pointer-events: none;
+}
+
+.lei-tool-caneta .lei-svg-overlay {
+  pointer-events: all;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.lei-tool-borracha .lei-svg-overlay {
+  pointer-events: none;
+}
+
+.lei-tool-borracha .lei-svg-overlay path {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.lei-tool-borracha .lei-svg-overlay path:hover {
+  filter: brightness(1.5);
+}
+
+/* Popup de comentário do editor */
+.lei-comment-popup {
+  position: fixed;
+  z-index: 100001;
+  width: 330px;
+  max-width: calc(100vw - 24px);
+  background: var(--card);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  padding: 10px;
+}
+
+body.theme-light .lei-comment-popup {
+  box-shadow: 0 12px 35px rgba(15, 40, 80, 0.22);
+}
+
+.lei-comment-popup-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.lei-comment-popup-x {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+
+.lei-comment-popup-x:hover {
+  color: var(--text);
+}
+
+.lei-comment-popup textarea {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  font-size: 12.5px;
+  background: var(--card2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  font-family: inherit;
+}
+
+.lei-comment-popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+

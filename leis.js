@@ -21,6 +21,8 @@
     favoritos: JSON.parse(localStorage.getItem('aprova_leis_favoritos') || '{}'),
     anotacoes: JSON.parse(localStorage.getItem('aprova_leis_anotacoes') || '{}'),
     historico: JSON.parse(localStorage.getItem('aprova_leis_historico') || '[]'),
+    leitura: JSON.parse(localStorage.getItem('aprova_leis_leitura') || '{}'),
+    editor: JSON.parse(localStorage.getItem('aprova_leis_editor') || '{}'),
     selecao: {},
     perfilIaAtivo: 'esquematizado',
     aiProvider: localStorage.getItem('aprova_ai_provider') || 'gemini',
@@ -172,7 +174,1101 @@
     window.renderLeisView();
   };
 
-  // Parser de Markdown Jurídico de Alta Performance e Padrão Profissional
+  // Estado interno do editor de estudo do Vade Mecum (espelha o editor do simulado)
+  const LEI_CORES = [
+    { c: '#fbbf24', n: 'Amarelo', hl: 'rgba(251,191,36,.38)' },
+    { c: '#34d399', n: 'Verde', hl: 'rgba(52,211,153,.32)' },
+    { c: '#60a5fa', n: 'Azul', hl: 'rgba(96,165,250,.32)' },
+    { c: '#f472b6', n: 'Rosa', hl: 'rgba(244,114,182,.32)' },
+    { c: '#f87171', n: 'Vermelho', hl: 'rgba(248,113,113,.32)' }
+  ];
+  const LEI_PEN_SIZES = [
+    { s: 2, l: 'Fino' },
+    { s: 4, l: 'Médio' },
+    { s: 7, l: 'Grosso' }
+  ];
+  let leiEditorTool = null;
+  let leiEditorColor = '#fbbf24';
+  let leiEditorSize = 3;
+  let leiMostrarAnotacoes = localStorage.getItem('aprova_leis_mostrar_anotacoes') !== '0';
+  let leiDrawState = null;
+  let leiCleanBodies = {};
+  let leiPosicaoAtual = null;
+  let leiScrollTimer = null;
+
+  function leiUid(){
+    return 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function leiCorInfo(hex){
+    return LEI_CORES.find(c => c.c === hex) || LEI_CORES[0];
+  }
+
+  function lerJSONSeguro(chave, fallback){
+    try {
+      const raw = localStorage.getItem(chave);
+      if(!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : fallback;
+    } catch(e){
+      return fallback;
+    }
+  }
+
+  function formatarDataLeitura(iso, comHora){
+    if(!iso) return '';
+    const d = new Date(iso);
+    if(isNaN(d.getTime())) return '';
+    let s = d.toLocaleDateString('pt-BR');
+    if(comHora){
+      s += ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+    return s;
+  }
+
+  // ===== PERSISTÊNCIA: PROGRESSO DE LEITURA =====
+  function salvarLeituraLeis(){
+    try {
+      localStorage.setItem('aprova_leis_leitura', JSON.stringify(window.LEIS_STATE.leitura || {}));
+    } catch(e){ console.warn('Erro ao salvar progresso de leitura:', e); }
+  }
+
+  function getLeituraLei(leiId){
+    const all = window.LEIS_STATE.leitura || (window.LEIS_STATE.leitura = {});
+    return all[leiId] || null;
+  }
+
+  function ensureLeituraLei(leiId){
+    const all = window.LEIS_STATE.leitura || (window.LEIS_STATE.leitura = {});
+    if(!all[leiId] || typeof all[leiId] !== 'object') all[leiId] = { lidos: {}, ultimo: null, posicao: null, history: [] };
+    const reg = all[leiId];
+    if(!reg.lidos || typeof reg.lidos !== 'object' || Array.isArray(reg.lidos)) reg.lidos = {};
+    if(!Array.isArray(reg.history)) reg.history = [];
+    if(reg.ultimo === undefined) reg.ultimo = null;
+    if(reg.posicao === undefined) reg.posicao = null;
+    return reg;
+  }
+
+  function resumoLeituraLei(leiId){
+    const lei = (window.LEIS_STATE.catalogo || []).find(l => l.id === leiId);
+    const reg = getLeituraLei(leiId) || {};
+    const lidos = reg.lidos || {};
+    const count = Object.keys(lidos).length;
+    const totalCatalogo = lei ? (Number(lei.total_artigos) || (Array.isArray(lei.artigos_todos) ? lei.artigos_todos.length : 0)) : 0;
+    const total = Math.max(totalCatalogo, count) || count;
+    const pct = total ? Math.min(100, Math.round((count / total) * 100)) : 0;
+    return {
+      lidos,
+      count,
+      total,
+      pct,
+      ultimo: reg.ultimo || null,
+      posicao: reg.posicao || null,
+      history: reg.history || []
+    };
+  }
+
+  function renderCardProgressoLei(leiId){
+    const r = resumoLeituraLei(leiId);
+    if(!r.count && !r.ultimo) return '';
+    const ult = r.ultimo;
+    return `
+      <div class="lei-card-progress">
+        <div class="lei-card-progress-head">
+          <span>📖 ${r.count} de ${r.total} lidos · ${r.pct}%</span>
+          ${ult ? `<span title="Último artigo lido em ${formatarDataLeitura(ult.em, true)}">📍 Art. ${escapeHtml(String(ult.art || ''))} · ${formatarDataLeitura(ult.em)}</span>` : ''}
+        </div>
+        <div class="lei-progress-track"><div class="lei-progress-fill" style="width:${r.pct}%"></div></div>
+        ${ult ? `<button type="button" class="btn ghost sm lei-card-continue" onclick="event.stopPropagation();continuarLeituraLei('${leiId}')" title="Abrir a lei direto no último artigo lido">▶ Continuar do Art. ${escapeHtml(String(ult.art || ''))}</button>` : ''}
+      </div>`;
+  }
+
+  function renderLeiHubItem(lei){
+    const r = resumoLeituraLei(lei.id);
+    let progTxt = '';
+    if(r.count || r.ultimo){
+      progTxt = ` · 📖 ${r.count}/${r.total} lidos${r.ultimo ? ' · 📍 Art. ' + escapeHtml(String(r.ultimo.art || '')) + ' em ' + formatarDataLeitura(r.ultimo.em) : ''}`;
+    }
+    return `
+      <div class="card" style="padding:10px 14px;background:var(--card2);border:1px solid var(--border);border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:border-color .15s" onclick="fecharModalHub();continuarLeituraLei('${lei.id}')">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+          <span style="font-size:24px">${lei.icone||'⚖️'}</span>
+          <div>
+            <b style="font-size:14px;color:var(--text);display:block">${escapeHtml(lei.nome)}</b>
+            <span class="muted" style="font-size:11px">${escapeHtml(lei.numero)} · ${lei.total_artigos} artigos${progTxt}</span>
+          </div>
+        </div>
+        <button class="btn sm" style="background:#2563eb;color:#fff;font-weight:700">${r.ultimo ? 'Continuar ➔' : 'Abrir ➔'}</button>
+      </div>
+    `;
+  }
+
+  // ===== PERSISTÊNCIA: EDITOR DE ANOTAÇÕES (GRIFOS, RISCOS, COMENTÁRIOS, CANETA) =====
+  function salvarEditorLeis(){
+    try {
+      localStorage.setItem('aprova_leis_editor', JSON.stringify(window.LEIS_STATE.editor || {}));
+    } catch(e){ console.warn('Erro ao salvar anotações do Vade Mecum:', e); }
+  }
+
+  function getAnotacoesArtigo(leiId, artKey, criar){
+    const all = window.LEIS_STATE.editor || (window.LEIS_STATE.editor = {});
+    if(!all[leiId] || typeof all[leiId] !== 'object') {
+      if(!criar) return null;
+      all[leiId] = {};
+    }
+    if(!all[leiId][artKey] || typeof all[leiId][artKey] !== 'object') {
+      if(!criar) return null;
+      all[leiId][artKey] = { marks: [], caneta: [] };
+    }
+    const reg = all[leiId][artKey];
+    if(!Array.isArray(reg.marks)) reg.marks = [];
+    if(!Array.isArray(reg.caneta)) reg.caneta = [];
+    return reg;
+  }
+
+  function limparRegistroVazioArtigo(leiId, artKey){
+    const all = window.LEIS_STATE.editor || {};
+    const reg = all[leiId] && all[leiId][artKey];
+    if(reg && (!reg.marks || !reg.marks.length) && (!reg.caneta || !reg.caneta.length)){
+      delete all[leiId][artKey];
+      if(all[leiId] && !Object.keys(all[leiId]).length) delete all[leiId];
+    }
+  }
+
+  function artigoTemAnotacoes(leiId, artKey){
+    const reg = getAnotacoesArtigo(leiId, artKey, false);
+    return !!(reg && ((reg.marks && reg.marks.length) || (reg.caneta && reg.caneta.length)));
+  }
+
+  function bodyKey(leiId, artKey){ return leiId + '||' + artKey; }
+
+  function capturarCorposLimpos(leiId){
+    const container = document.getElementById('lei-text-container');
+    if(!container) return;
+    container.querySelectorAll('.lei-artigo-card').forEach(card => {
+      const body = card.querySelector('.lei-artigo-body');
+      const artKey = card.dataset.artKey;
+      if(body && artKey){
+        leiCleanBodies[bodyKey(leiId, artKey)] = body.innerHTML;
+      }
+    });
+  }
+
+  function pontosParaDLei(pts){
+    if(!pts || !pts.length) return '';
+    let d = 'M' + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1);
+    for(let i = 1; i < pts.length; i++){
+      const p0 = pts[i-1], p1 = pts[i];
+      const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+      d += ' Q' + p0[0].toFixed(1) + ',' + p0[1].toFixed(1) + ' ' + mx.toFixed(1) + ',' + my.toFixed(1);
+    }
+    return d;
+  }
+
+  function envolverIntervaloTexto(rootEl, start, end, montarWrapper){
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let pos = 0;
+    let n;
+    while((n = walker.nextNode())){
+      const len = n.nodeValue.length;
+      if(len > 0) nodes.push({ node: n, start: pos, end: pos + len });
+      pos += len;
+    }
+    const alvos = nodes.filter(x => x.end > start && x.start < end);
+    for(let i = alvos.length - 1; i >= 0; i--){
+      const item = alvos[i];
+      const localStart = Math.max(start, item.start) - item.start;
+      const localEnd = Math.min(end, item.end) - item.start;
+      if(localEnd <= localStart) continue;
+      let alvo = item.node;
+      if(localStart > 0) alvo = alvo.splitText(localStart);
+      if(localEnd - localStart < alvo.nodeValue.length) alvo.splitText(localEnd - localStart);
+      const wrapper = montarWrapper();
+      if(alvo.parentNode){
+        alvo.parentNode.insertBefore(wrapper, alvo);
+        wrapper.appendChild(alvo);
+      }
+    }
+  }
+
+  function escAttrLei(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function renderAnotacoesArtigoLei(card, leiId){
+    if(!card) return;
+    const artKey = card.dataset.artKey;
+    const body = card.querySelector('.lei-artigo-body');
+    if(!artKey || !body) return;
+    const cleanKey = bodyKey(leiId, artKey);
+    if(leiCleanBodies[cleanKey] != null) body.innerHTML = leiCleanBodies[cleanKey];
+
+    const reg = getAnotacoesArtigo(leiId, artKey, false);
+    const marks = (reg && reg.marks) ? reg.marks.slice().sort((a,b) => a.from - b.from) : [];
+    marks.forEach(mk => {
+      if(mk.from == null || mk.to == null || mk.to <= mk.from) return;
+      const cor = leiCorInfo(mk.color);
+      const emTxt = formatarDataLeitura(mk.em, true);
+      const click = `leiUserMarkClick(event,'${leiId}','${artKey}','${mk.id}')`;
+      envolverIntervaloTexto(body, mk.from, mk.to, () => {
+        const span = document.createElement('span');
+        span.className = 'lei-user-mark ' + (mk.kind === 'riscar' ? 'lei-riscado' : mk.kind === 'comentario' ? 'lei-comentario' : 'lei-destaque');
+        span.dataset.anotId = mk.id;
+        span.setAttribute('onclick', click);
+        if(mk.kind === 'destaque'){
+          span.style.background = cor.hl;
+          span.title = 'Grifo' + (emTxt ? ' em ' + emTxt : '');
+        } else if(mk.kind === 'riscar'){
+          span.title = 'Trecho riscado' + (emTxt ? ' em ' + emTxt : '');
+        } else if(mk.kind === 'comentario'){
+          span.title = (mk.comment || 'Comentário') + (emTxt ? ' · ' + emTxt : '');
+        }
+        return span;
+      });
+    });
+
+    const canetaPaths = (reg && reg.caneta) ? reg.caneta.map(p => {
+      const er = `leiErasePath(event,'${leiId}','${artKey}','${p.id}')`;
+      return `<path d="${pontosParaDLei(p.points)}" stroke="${escAttrLei(p.color)}" stroke-width="${Number(p.size)||3}" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" vector-effect="non-scaling-stroke" class="lei-caneta-path" data-pid="${escAttrLei(p.id)}" onclick="${er}" />`;
+    }).join('') : '';
+    body.insertAdjacentHTML('beforeend',
+      `<svg class="lei-svg-overlay" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"` +
+      ` onmousedown="leiStartDraw(event,'${leiId}','${artKey}')"` +
+      ` onmousemove="leiMoveDraw(event)"` +
+      ` onmouseup="leiEndDraw(event)"` +
+      ` onmouseleave="leiEndDraw(event)"` +
+      ` ontouchstart="leiStartDraw(event,'${leiId}','${artKey}')"` +
+      ` ontouchmove="leiMoveDraw(event)"` +
+      ` ontouchend="leiEndDraw(event)">${canetaPaths}</svg>`
+    );
+
+    const temAnot = !!(marks.length || (reg && reg.caneta && reg.caneta.length));
+    card.classList.toggle('lei-art-tem-anot', temAnot);
+    const btnLimpar = card.querySelector('.lei-btn-limpar-anot');
+    if(btnLimpar) btnLimpar.style.display = temAnot ? 'inline-flex' : 'none';
+  }
+
+  window.renderAnotacoesLei = function(leiId){
+    const container = document.getElementById('lei-text-container');
+    if(!container) return;
+    container.querySelectorAll('.lei-artigo-card').forEach(card => renderAnotacoesArtigoLei(card, leiId));
+  };
+
+  function salvarScrollLeitor(){
+    const container = document.getElementById('lei-text-container');
+    return container ? container.scrollTop : 0;
+  }
+  function restaurarScrollLeitor(top){
+    const container = document.getElementById('lei-text-container');
+    if(container) container.scrollTop = top;
+  }
+
+  // Sincroniza classes/selects do editor no container do leitor
+  function atualizarToolbarEditorLei(){
+    const drawer = document.getElementById('lei-reader-drawer');
+    if(drawer){
+      ['caneta','borracha','destaque','riscar','comentar'].forEach(t => drawer.classList.remove('lei-tool-' + t));
+      if(leiEditorTool) drawer.classList.add('lei-tool-' + leiEditorTool);
+    }
+    const bar = document.getElementById('lei-editor-bar');
+    if(bar){
+      bar.querySelectorAll('.lei-ed-tool[data-tool]').forEach(b => {
+        const isSelect = b.dataset.tool === '__select';
+        const ativo = isSelect ? leiEditorTool === null : b.dataset.tool === leiEditorTool;
+        b.classList.toggle('active', ativo);
+      });
+    }
+    const container = document.getElementById('lei-text-container');
+    if(container) container.classList.toggle('lei-anotacoes-ocultas', !leiMostrarAnotacoes);
+    const eye = document.getElementById('lei-ed-toggle-eye');
+    if(eye) eye.innerHTML = leiMostrarAnotacoes ? '👁️' : '🚫';
+  }
+
+  // ===== MODAIS DE PROGRESSO DE LEITURA =====
+  window.abrirProgressoLeituraModal = function(){
+    const cat = window.LEIS_STATE.catalogo || [];
+    const leit = window.LEIS_STATE.leitura || {};
+    const leisComProgresso = [];
+    const timeline = [];
+    cat.forEach(lei => {
+      const reg = leit[lei.id];
+      if(!reg) return;
+      const lidos = reg.lidos || {};
+      const count = Object.keys(lidos).length;
+      if(count || reg.ultimo || reg.posicao || (reg.history && reg.history.length)){
+        leisComProgresso.push({ lei, reg });
+      }
+      (reg.history || []).forEach(h => {
+        timeline.push({ lei, art: h.art, em: h.em, tipo: h.tipo });
+      });
+    });
+    timeline.sort((a,b) => new Date(b.em) - new Date(a.em));
+    const ultimos = timeline.slice(0, 20);
+
+    const totalLidosGeral = Object.keys(leit).reduce((acc, id) => acc + Object.keys((leit[id] && leit[id].lidos) || {}).length, 0);
+
+    const lawsHtml = leisComProgresso.length ? leisComProgresso.map(({lei, reg}) => {
+      const r = resumoLeituraLei(lei.id);
+      const ult = r.ultimo;
+      const pos = r.posicao;
+      return `
+        <div class="lei-prog-law">
+          <div class="lei-prog-law-head">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span style="font-size:20px">${lei.icone||'⚖️'}</span>
+              <div style="min-width:0">
+                <b style="font-size:13.5px;color:var(--text)">${escapeHtml(lei.nome)}</b>
+                <div class="muted" style="font-size:11px">${r.count} de ${r.total} artigos lidos · ${r.pct}%</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0">
+              ${(ult || pos) ? `<button class="btn sm" style="background:#2563eb;color:#fff;font-weight:700" onclick="fecharModalProgressoLeitura();continuarLeituraLei('${lei.id}')">▶ Continuar</button>` : ''}
+              <button class="btn danger sm" onclick="limparProgressoLei('${lei.id}')" title="Apagar progresso desta lei">🧹</button>
+            </div>
+          </div>
+          <div class="lei-progress-track" style="margin:8px 0 6px"><div class="lei-progress-fill" style="width:${r.pct}%"></div></div>
+          <div class="lei-prog-law-meta">
+            ${ult ? `<span>📍 Último marco: <b>Art. ${escapeHtml(String(ult.art||''))}</b> em ${formatarDataLeitura(ult.em, true)}</span>` : ''}
+            ${pos && (!ult || pos.key !== ult.key) ? `<span>👁️ Última posição: Art. ${escapeHtml(String(pos.art||''))} em ${formatarDataLeitura(pos.em)}</span>` : ''}
+          </div>
+        </div>`;
+    }).join('') : `<div class="empty" style="padding:26px 10px"><span class="big">📖</span>Nenhum progresso de leitura ainda.<br><span class="muted" style="font-size:12px">Abra uma lei e use <b>✓ Li</b>, <b>📍 Li até aqui</b> ou o botão <b>📍 Li até o Art. X</b> na barra do leitor.</span></div>`;
+
+    const timelineHtml = ultimos.length ? `
+      <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px">
+        <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">🕒 Histórico recente de leitura</div>
+        <div class="lei-hist-list">
+          ${ultimos.map(h => {
+            const label = h.tipo === 'ate-aqui' ? 'Li até o' : h.tipo === 'artigo' ? 'Marquei o' : 'Marquei o';
+            return `<div class="lei-hist-item">
+              <span class="lei-hist-date">${formatarDataLeitura(h.em, true)}</span>
+              <span class="lei-hist-desc">${h.lei.icone||'⚖️'} <b>${escapeHtml(h.lei.nome)}</b> — ${label} Art. ${escapeHtml(String(h.art||''))}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>` : '';
+
+    let m = document.getElementById('lei-progresso-modal');
+    if(!m){
+      m = document.createElement('div');
+      m.id = 'lei-progresso-modal';
+      document.body.appendChild(m);
+    }
+    m.style.display = 'block';
+    m.className = 'lei-modal-open';
+    m.innerHTML = `
+      <div class="lei-drawer-backdrop" onclick="fecharModalProgressoLeitura()"></div>
+      <div class="lei-modal-box" style="max-width:700px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px">
+          <div>
+            <h3 style="margin:0;font-size:16px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:6px">📖 Progresso de Leitura</h3>
+            <span class="muted" style="font-size:12px">${totalLidosGeral} artigo(s) lido(s) no total · retome exatamente de onde parou</span>
+          </div>
+          <button class="btn ghost sm" onclick="fecharModalProgressoLeitura()" style="font-size:14px;padding:3px 8px" title="Fechar (Esc)">✕</button>
+        </div>
+        <div style="max-height:56vh;overflow-y:auto;padding-right:4px">
+          ${lawsHtml}
+          ${timelineHtml}
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:14px;border-top:1px solid var(--border);padding-top:10px">
+          <button class="btn ghost sm" onclick="fecharModalProgressoLeitura()">Fechar</button>
+        </div>
+      </div>
+    `;
+  };
+
+  window.fecharModalProgressoLeitura = function(){
+    const m = document.getElementById('lei-progresso-modal');
+    if(m){
+      m.className = '';
+      m.style.display = 'none';
+      m.innerHTML = '';
+    }
+  };
+
+  window.limparProgressoLei = function(leiId){
+    const lei = (window.LEIS_STATE.catalogo || []).find(l => l.id === leiId);
+    if(!confirm('Apagar todo o progresso de leitura' + (lei ? ' de ' + lei.nome : '') + '?')) return;
+    const all = window.LEIS_STATE.leitura || {};
+    delete all[leiId];
+    salvarLeituraLeis();
+    if(window.LEIS_STATE.leiAtiva && window.LEIS_STATE.leiAtiva.id === leiId){
+      sincronizarLeituraLeitor(leiId);
+      atualizarProgressoLeitor(leiId);
+    }
+    atualizarCardLeiNaTela(leiId);
+    abrirProgressoLeituraModal();
+    window.mostrarToastLeis('🧹 Progresso de leitura apagado.');
+  };
+
+  // ===== PROGRESSO: AÇÕES =====
+  function acharCardPorKey(leiId, artKey){
+    const container = document.getElementById('lei-text-container');
+    if(!container || !artKey) return null;
+    return container.querySelector('.lei-artigo-card[data-art-key="' + String(artKey).replace(/"/g,'\\"') + '"]');
+  }
+
+  function acharCardPorArtigo(artNum){
+    const container = document.getElementById('lei-text-container');
+    if(!container || !artNum) return null;
+    const cleanNum = String(artNum).trim().toLowerCase().replace(/^artigo\s*|^art\.?\s*/i, '').replace(/[^0-9a-z\-]/g, '');
+    let alvo = document.getElementById('art-' + cleanNum);
+    if(alvo && alvo.classList && alvo.classList.contains('lei-artigo-card')) return alvo;
+    const cards = container.querySelectorAll('.lei-artigo-card');
+    for(const card of cards){
+      if(card.dataset.artigo === String(artNum).trim() || card.dataset.artigo === cleanNum || card.id === 'art-' + cleanNum) return card;
+    }
+    return null;
+  }
+
+  function destacarCardArtigoLei(card){
+    if(!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    card.classList.remove('lei-art-highlight');
+    void card.offsetWidth;
+    card.classList.add('lei-art-highlight');
+  }
+
+  function rolarParaCardArtigoLei(card, suave){
+    if(!card) return;
+    const container = document.getElementById('lei-text-container');
+    if(suave === false && container){
+      const prev = container.style.scrollBehavior;
+      container.style.scrollBehavior = 'auto';
+      card.scrollIntoView({ behavior: 'auto', block: 'start' });
+      container.style.scrollBehavior = prev;
+    } else {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    card.classList.remove('lei-art-highlight');
+    void card.offsetWidth;
+    card.classList.add('lei-art-highlight');
+  }
+
+  function registrarHistoricoLeitura(reg, artNum, tipo, em){
+    reg.history = reg.history || [];
+    reg.history.push({ art: String(artNum || ''), em: em || new Date().toISOString(), tipo: tipo || 'artigo' });
+    if(reg.history.length > 200) reg.history = reg.history.slice(-200);
+  }
+
+  function atualizarCardLeiNaTela(leiId){
+    const el = document.getElementById('lei-card-prog-' + leiId);
+    if(el) el.innerHTML = renderCardProgressoLei(leiId);
+  }
+
+  window.toggleArtigoLido = function(leiId, artKey, artNum){
+    const reg = ensureLeituraLei(leiId);
+    const agora = new Date().toISOString();
+    if(reg.lidos[artKey]){
+      delete reg.lidos[artKey];
+      if(reg.ultimo && reg.ultimo.key === artKey){
+        let recente = null;
+        Object.keys(reg.lidos).forEach(k => {
+          if(!recente || String(reg.lidos[k]) > String(reg.lidos[recente.key])) recente = { key: k, em: reg.lidos[k] };
+        });
+        if(recente){
+          const card = acharCardPorKey(leiId, recente.key);
+          reg.ultimo = { key: recente.key, art: card ? (card.dataset.artigo || '') : '', em: recente.em };
+        } else {
+          reg.ultimo = null;
+        }
+      }
+      window.mostrarToastLeis(`Art. ${artNum} desmarcado como lido`);
+    } else {
+      reg.lidos[artKey] = agora;
+      reg.ultimo = { key: artKey, art: String(artNum || ''), em: agora };
+      registrarHistoricoLeitura(reg, artNum, 'artigo', agora);
+      window.mostrarToastLeis(`✅ Art. ${artNum} marcado como lido · ${formatarDataLeitura(agora)}`);
+    }
+    salvarLeituraLeis();
+    if(window.LEIS_STATE.leiAtiva && window.LEIS_STATE.leiAtiva.id === leiId){
+      sincronizarLeituraLeitor(leiId);
+      atualizarProgressoLeitor(leiId);
+    }
+    atualizarCardLeiNaTela(leiId);
+  };
+
+  window.marcarLeituraAteAqui = function(leiId, artKey, artNum){
+    const reg = ensureLeituraLei(leiId);
+    const agora = new Date().toISOString();
+    const container = document.getElementById('lei-text-container');
+    const cards = container ? Array.from(container.querySelectorAll('.lei-artigo-card')) : [];
+    let alvoEncontrado = false;
+    cards.forEach(card => {
+      if(alvoEncontrado) return;
+      const key = card.dataset.artKey;
+      if(key){
+        if(!reg.lidos[key]) reg.lidos[key] = agora;
+      }
+      if(key === artKey) alvoEncontrado = true;
+    });
+    if(!alvoEncontrado){
+      if(artKey && !reg.lidos[artKey]) reg.lidos[artKey] = agora;
+    }
+    if(artKey) reg.lidos[artKey] = agora;
+    reg.ultimo = { key: artKey, art: String(artNum || ''), em: agora };
+    registrarHistoricoLeitura(reg, artNum, 'ate-aqui', agora);
+    salvarLeituraLeis();
+    if(window.LEIS_STATE.leiAtiva && window.LEIS_STATE.leiAtiva.id === leiId){
+      sincronizarLeituraLeitor(leiId);
+      atualizarProgressoLeitor(leiId);
+    }
+    atualizarCardLeiNaTela(leiId);
+    window.mostrarToastLeis(`📍 Progresso salvo: li até o Art. ${artNum} · ${formatarDataLeitura(agora)}`);
+  };
+
+  window.marcarLeituraAteAquiAtual = function(){
+    const lei = window.LEIS_STATE.leiAtiva;
+    if(!lei) return;
+    if(!leiPosicaoAtual || !leiPosicaoAtual.artKey){
+      window.mostrarToastLeis('⚠️ Role a lei até um artigo para marcar a leitura.');
+      return;
+    }
+    window.marcarLeituraAteAqui(lei.id, leiPosicaoAtual.artKey, leiPosicaoAtual.art);
+  };
+
+  window.continuarLeituraLei = function(leiId){
+    const reg = getLeituraLei(leiId);
+    const alvo = reg && (reg.ultimo || reg.posicao);
+    if(alvo && (alvo.key || alvo.art)){
+      window.abrirLeitorLei(leiId, alvo.key ? { key: alvo.key, art: alvo.art } : alvo.art);
+    } else {
+      window.abrirLeitorLei(leiId);
+    }
+  };
+
+  window.retomarLeituraAtiva = function(){
+    const lei = window.LEIS_STATE.leiAtiva;
+    if(!lei) return;
+    const reg = getLeituraLei(lei.id);
+    const alvo = reg && reg.ultimo;
+    if(!alvo || (!alvo.key && !alvo.art)){
+      window.mostrarToastLeis('Nenhum artigo marcado como lido ainda. Use ✓ Li ou 📍 Li até aqui.');
+      return;
+    }
+    let card = alvo.key ? acharCardPorKey(lei.id, alvo.key) : null;
+    if(!card) card = acharCardPorArtigo(alvo.art);
+    if(card){
+      rolarParaCardArtigoLei(card);
+      window.mostrarToastLeis(`📍 Retomando do Art. ${alvo.art || card.dataset.artigo} · última leitura ${formatarDataLeitura(alvo.em)}`);
+    }
+  };
+
+  window.irParaProximoNaoLido = function(){
+    const lei = window.LEIS_STATE.leiAtiva;
+    if(!lei) return;
+    const reg = getLeituraLei(lei.id);
+    const lidos = (reg && reg.lidos) || {};
+    const container = document.getElementById('lei-text-container');
+    if(!container) return;
+    const cards = container.querySelectorAll('.lei-artigo-card');
+    let proximo = null;
+    for(const card of cards){
+      if(!lidos[card.dataset.artKey]) { proximo = card; break; }
+    }
+    if(!proximo){
+      window.mostrarToastLeis('🎉 Todos os artigos desta lei já foram marcados como lidos!');
+      return;
+    }
+    rolarParaCardArtigoLei(proximo);
+    window.mostrarToastLeis(`⏭ Próximo não lido: Art. ${proximo.dataset.artigo}`);
+  };
+
+  // Sincroniza visual dos artigos lidos (badge de data, botão ✓ Li, classe do card)
+  function sincronizarLeituraLeitor(leiId){
+    const container = document.getElementById('lei-text-container');
+    if(!container) return;
+    const reg = getLeituraLei(leiId);
+    const lidos = (reg && reg.lidos) || {};
+    const ultimo = reg && reg.ultimo;
+    container.querySelectorAll('.lei-artigo-card').forEach(card => {
+      const key = card.dataset.artKey;
+      const em = key ? lidos[key] : null;
+      const lido = !!em;
+      card.classList.toggle('lei-art-lido', lido);
+      card.classList.toggle('lei-art-marco', !!(ultimo && key === ultimo.key));
+      const btn = card.querySelector('.btn-lei-lido');
+      if(btn){
+        btn.classList.toggle('active', lido);
+        btn.title = lido ? `Lido em ${formatarDataLeitura(em, true)} — clique para desmarcar` : 'Marcar este artigo como lido';
+        const txt = btn.querySelector('.btn-lei-text');
+        if(txt) txt.textContent = lido ? 'Lido' : 'Li';
+      }
+      const btnAte = card.querySelector('.btn-lei-ate');
+      if(btnAte){
+        btnAte.classList.toggle('active', !!(ultimo && key === ultimo.key));
+        btnAte.title = (ultimo && key === ultimo.key) ? `Você parou aqui em ${formatarDataLeitura(ultimo.em, true)}` : 'Marcar este artigo e todos os anteriores como lidos e salvar onde parei';
+      }
+      let badge = card.querySelector('.lei-lido-badge');
+      if(badge){
+        if(lido){
+          badge.style.display = 'inline-flex';
+          badge.innerHTML = `✅ Lido em ${formatarDataLeitura(em)}`;
+        } else {
+          badge.style.display = 'none';
+          badge.innerHTML = '';
+        }
+      }
+    });
+  }
+
+  function atualizarProgressoLeitor(leiId){
+    const r = resumoLeituraLei(leiId);
+    const txt = document.getElementById('lei-progresso-texto');
+    if(txt) txt.textContent = `📖 Leitura: ${r.count} de ${r.total} artigos (${r.pct}%)`;
+    const fill = document.getElementById('lei-progresso-fill') || document.getElementById('lei-progresso-bar');
+    if(fill) fill.style.width = r.pct + '%';
+    const ultEl = document.getElementById('lei-progresso-ultimo');
+    if(ultEl){
+      if(r.ultimo){
+        ultEl.textContent = `📍 Parei no Art. ${r.ultimo.art || ''} em ${formatarDataLeitura(r.ultimo.em)}`;
+      } else if(r.posicao){
+        ultEl.textContent = `👁️ Última posição: Art. ${r.posicao.art || ''} em ${formatarDataLeitura(r.posicao.em)}`;
+      } else {
+        ultEl.textContent = 'Nenhum artigo marcado ainda';
+      }
+    }
+    const btnRetomar = document.getElementById('lei-btn-retomar');
+    if(btnRetomar){
+      btnRetomar.style.display = r.ultimo ? 'inline-flex' : 'none';
+      if(r.ultimo) btnRetomar.title = `Ir para o Art. ${r.ultimo.art || ''} (último lido em ${formatarDataLeitura(r.ultimo.em, true)})`;
+    }
+    const btnLiAte = document.getElementById('lei-btn-li-ate');
+    if(btnLiAte && leiPosicaoAtual && leiPosicaoAtual.art){
+      btnLiAte.textContent = `📍 Li até o Art. ${leiPosicaoAtual.art}`;
+      btnLiAte.style.display = 'inline-flex';
+    }
+  }
+
+  // Detecta artigo visível no topo do leitor e salva como última posição
+  function detectarArtigoAtualLeitor(){
+    const lei = window.LEIS_STATE.leiAtiva;
+    const container = document.getElementById('lei-text-container');
+    if(!lei || !container || !document.getElementById('lei-reader-drawer')?.classList.contains('lei-drawer-open')) return;
+    const cr = container.getBoundingClientRect();
+    const cards = container.querySelectorAll('.lei-artigo-card');
+    let atual = null;
+    for(const card of cards){
+      const r = card.getBoundingClientRect();
+      if(r.bottom > cr.top + 70){ atual = card; break; }
+    }
+    if(!atual && cards.length) atual = cards[cards.length - 1];
+    if(!atual) return;
+    const artKey = atual.dataset.artKey;
+    const art = atual.dataset.artigo;
+    if(!artKey) return;
+    const mudou = !leiPosicaoAtual || leiPosicaoAtual.artKey !== artKey;
+    leiPosicaoAtual = { artKey, art };
+    if(mudou){
+      const reg = ensureLeituraLei(lei.id);
+      reg.posicao = { key: artKey, art: String(art || ''), em: new Date().toISOString() };
+      salvarLeituraLeis();
+      const btnLiAte = document.getElementById('lei-btn-li-ate');
+      if(btnLiAte){
+        btnLiAte.textContent = `📍 Li até o Art. ${art}`;
+        btnLiAte.style.display = 'inline-flex';
+      }
+    }
+  }
+
+  window.leiAoRolarLeitor = function(){
+    if(leiScrollTimer) return;
+    leiScrollTimer = setTimeout(() => {
+      leiScrollTimer = null;
+      detectarArtigoAtualLeitor();
+    }, 180);
+  };
+
+  // ===== EDITOR: FERRAMENTAS =====
+  window.leiSetTool = function(tool){
+    if(tool === null || tool === '__select') leiEditorTool = null;
+    else leiEditorTool = (leiEditorTool === tool) ? null : tool;
+    if(leiEditorTool !== 'borracha') fecharPopupComentarioLei();
+    atualizarToolbarEditorLei();
+  };
+
+  window.leiSetColor = function(c){
+    leiEditorColor = c;
+    const bar = document.getElementById('lei-editor-bar');
+    if(bar){
+      bar.querySelectorAll('.lei-ed-color').forEach(d => d.classList.toggle('active', d.dataset.c === c));
+    }
+  };
+
+  window.leiSetSize = function(s){
+    leiEditorSize = Number(s) || 3;
+    const bar = document.getElementById('lei-editor-bar');
+    if(bar){
+      bar.querySelectorAll('.lei-ed-sizes button').forEach(b => b.classList.toggle('active', Number(b.dataset.s) === leiEditorSize));
+    }
+  };
+
+  window.leiToggleAnotacoes = function(){
+    leiMostrarAnotacoes = !leiMostrarAnotacoes;
+    localStorage.setItem('aprova_leis_mostrar_anotacoes', leiMostrarAnotacoes ? '1' : '0');
+    const container = document.getElementById('lei-text-container');
+    if(container) container.classList.toggle('lei-anotacoes-ocultas', !leiMostrarAnotacoes);
+    const eye = document.getElementById('lei-ed-toggle-eye');
+    if(eye) eye.innerHTML = leiMostrarAnotacoes ? '👁️' : '🚫';
+  };
+
+  function montarBarraEditorLeiHtml(){
+    const colors = LEI_CORES.map(c => `<div class="lei-ed-color ${c.c === leiEditorColor ? 'active' : ''}" data-c="${c.c}" onclick="leiSetColor('${c.c}')" title="${c.n}" style="background:${c.c}"></div>`).join('');
+    const sizes = LEI_PEN_SIZES.map(s => `<button type="button" data-s="${s.s}" class="${s.s === leiEditorSize ? 'active' : ''}" onclick="leiSetSize(${s.s})" title="${s.l}"><span style="width:${s.s + 2}px;height:${s.s + 2}px"></span></button>`).join('');
+    const act = t => leiEditorTool === t ? ' active' : '';
+    return `<div class="lei-editor-bar" id="lei-editor-bar">
+      <span class="lei-editor-label">✏️ Editor</span>
+      <button type="button" class="lei-ed-tool${leiEditorTool === null ? ' active' : ''}" data-tool="__select" onclick="leiSetTool(null)" title="Modo seleção/leitura normal">✅ Selecionar</button>
+      <button type="button" class="lei-ed-tool${act('destaque')}" data-tool="destaque" onclick="leiSetTool('destaque')" title="Selecione um trecho do texto para grifar">🟡 Destaque</button>
+      <button type="button" class="lei-ed-tool${act('riscar')}" data-tool="riscar" onclick="leiSetTool('riscar')" title="Selecione um trecho para riscar (tachado)">~~S~~ Riscar</button>
+      <button type="button" class="lei-ed-tool${act('comentar')}" data-tool="comentar" onclick="leiSetTool('comentar')" title="Selecione um trecho para adicionar um comentário">💬 Comentar</button>
+      <button type="button" class="lei-ed-tool${act('caneta')}" data-tool="caneta" onclick="leiSetTool('caneta')" title="Caneta livre — desenhe sobre o artigo">🖊️ Caneta</button>
+      <button type="button" class="lei-ed-tool${act('borracha')}" data-tool="borracha" onclick="leiSetTool('borracha')" title="Clique em grifos, riscos, comentários ou traços para apagar">🧹 Borracha</button>
+      <div class="lei-ed-sep"></div>
+      <div class="lei-ed-colors">${colors}</div>
+      <div class="lei-ed-sizes">${sizes}</div>
+      <div class="lei-ed-sep"></div>
+      <button type="button" class="lei-ed-tool" id="lei-ed-toggle-eye" onclick="leiToggleAnotacoes()" title="Mostrar/ocultar anotações">${leiMostrarAnotacoes ? '👁️' : '🚫'}</button>
+      <button type="button" class="lei-ed-tool" onclick="limparAnotacoesLeiAtiva()" title="Limpar todas as anotações desta lei">🗑️</button>
+    </div>`;
+  }
+
+  function renderBarraLeituraLeiHtml(){
+    return `<div class="lei-reading-bar" id="lei-reading-bar">
+      <div class="lei-reading-info">
+        <div class="lei-reading-line">
+          <span id="lei-progresso-texto" class="lei-reading-title">📖 Leitura: 0 artigos</span>
+          <span id="lei-progresso-ultimo" class="lei-reading-last">Nenhum artigo marcado ainda</span>
+        </div>
+        <div class="lei-progress-track"><div class="lei-progress-fill" id="lei-progresso-fill" style="width:0%"></div></div>
+      </div>
+      <div class="lei-reading-actions">
+        <button type="button" class="btn sm" id="lei-btn-retomar" style="display:none;background:#16a34a;color:#fff;font-weight:700" onclick="retomarLeituraAtiva()" title="Ir para o último artigo lido">▶ Retomar</button>
+        <button type="button" class="btn sm" id="lei-btn-li-ate" style="display:none;background:#2563eb;color:#fff;font-weight:700" onclick="marcarLeituraAteAquiAtual()" title="Marcar este artigo e todos os anteriores como lidos, salvando a data">📍 Li até aqui</button>
+        <button type="button" class="btn ghost sm" onclick="irParaProximoNaoLido()" title="Ir para o primeiro artigo ainda não lido">⏭ Próximo não lido</button>
+        <button type="button" class="btn ghost sm" onclick="abrirProgressoLeituraModal()" title="Ver histórico e progresso de todas as leis">📊 Progresso</button>
+      </div>
+    </div>`;
+  }
+
+  // ===== EDITOR: CANETA LIVRE =====
+  window.leiStartDraw = function(e, leiId, artKey){
+    if(leiEditorTool !== 'caneta') return;
+    e.preventDefault();
+    const svg = e.currentTarget;
+    const rect = svg.getBoundingClientRect();
+    if(!rect.width || !rect.height) return;
+    const pt = e.touches ? e.touches[0] : e;
+    const x = ((pt.clientX - rect.left) / rect.width) * 1000;
+    const y = ((pt.clientY - rect.top) / rect.height) * 1000;
+    leiDrawState = { leiId, artKey, pts: [[x, y]], color: leiEditorColor, size: leiEditorSize, tmpPath: null };
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', 'M' + x.toFixed(1) + ',' + y.toFixed(1));
+    path.setAttribute('stroke', leiEditorColor);
+    path.setAttribute('stroke-width', leiEditorSize);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('opacity', '0.85');
+    path.setAttribute('vector-effect', 'non-scaling-stroke');
+    path.classList.add('lei-caneta-path');
+    svg.appendChild(path);
+    leiDrawState.tmpPath = path;
+  };
+
+  window.leiMoveDraw = function(e){
+    if(!leiDrawState) return;
+    e.preventDefault();
+    const svg = e.currentTarget;
+    const rect = svg.getBoundingClientRect();
+    if(!rect.width || !rect.height) return;
+    const pt = e.touches ? e.touches[0] : e;
+    const x = ((pt.clientX - rect.left) / rect.width) * 1000;
+    const y = ((pt.clientY - rect.top) / rect.height) * 1000;
+    leiDrawState.pts.push([x, y]);
+    if(leiDrawState.tmpPath) leiDrawState.tmpPath.setAttribute('d', pontosParaDLei(leiDrawState.pts));
+  };
+
+  window.leiEndDraw = function(e){
+    if(!leiDrawState) return;
+    const ds = leiDrawState;
+    leiDrawState = null;
+    if(!ds.pts || ds.pts.length < 1) return;
+    const reg = getAnotacoesArtigo(ds.leiId, ds.artKey, true);
+    reg.caneta.push({
+      id: leiUid(),
+      points: ds.pts,
+      color: ds.color,
+      size: ds.size
+    });
+    salvarEditorLeis();
+    const card = acharCardPorKey(ds.leiId, ds.artKey);
+    if(card){
+      const top = salvarScrollLeitor();
+      renderAnotacoesArtigoLei(card, ds.leiId);
+      restaurarScrollLeitor(top);
+      sincronizarLeituraLeitor(ds.leiId);
+    }
+  };
+
+  window.leiErasePath = function(e, leiId, artKey, pid){
+    if(e) { e.stopPropagation(); e.preventDefault(); }
+    if(leiEditorTool !== 'borracha') return;
+    const reg = getAnotacoesArtigo(leiId, artKey, false);
+    if(!reg) return;
+    reg.caneta = reg.caneta.filter(p => p.id !== pid);
+    limparRegistroVazioArtigo(leiId, artKey);
+    salvarEditorLeis();
+    const card = acharCardPorKey(leiId, artKey);
+    if(card){
+      const top = salvarScrollLeitor();
+      renderAnotacoesArtigoLei(card, leiId);
+      restaurarScrollLeitor(top);
+    }
+  };
+
+  // ===== EDITOR: GRIFOS / RISCOS / COMENTÁRIOS =====
+  function removerMarkLei(leiId, artKey, markId){
+    const reg = getAnotacoesArtigo(leiId, artKey, false);
+    if(!reg) return false;
+    const antes = reg.marks.length;
+    reg.marks = reg.marks.filter(m => m.id !== markId);
+    if(reg.marks.length === antes) return false;
+    limparRegistroVazioArtigo(leiId, artKey);
+    salvarEditorLeis();
+    const card = acharCardPorKey(leiId, artKey);
+    if(card){
+      const top = salvarScrollLeitor();
+      renderAnotacoesArtigoLei(card, leiId);
+      restaurarScrollLeitor(top);
+    }
+    return true;
+  }
+
+  window.leiUserMarkClick = function(e, leiId, artKey, markId){
+    if(e){ e.stopPropagation(); }
+    const reg = getAnotacoesArtigo(leiId, artKey, false);
+    const mk = reg && reg.marks ? reg.marks.find(m => m.id === markId) : null;
+    if(!mk) return;
+    if(leiEditorTool === 'borracha'){
+      if(e) e.preventDefault();
+      if(removerMarkLei(leiId, artKey, markId)){
+        window.mostrarToastLeis(mk.kind === 'comentario' ? '🧹 Comentário apagado' : mk.kind === 'riscar' ? '🧹 Riscado apagado' : '🧹 Grifo apagado');
+      }
+      return;
+    }
+    if(mk.kind === 'comentario' && (leiEditorTool === null || leiEditorTool === 'comentar')){
+      if(e) e.preventDefault();
+      let rect = null;
+      if(e && e.currentTarget && e.currentTarget.getBoundingClientRect) rect = e.currentTarget.getBoundingClientRect();
+      abrirPopupComentarioLei('editar', { leiId, artKey, mark: mk, rect });
+    }
+  };
+
+  function fecharPopupComentarioLei(){
+    const pop = document.getElementById('lei-comment-popup');
+    if(pop){ pop.remove(); return true; }
+    return false;
+  }
+
+  function abrirPopupComentarioLei(modo, dados){
+    fecharPopupComentarioLei();
+    const artLabel = dados.art || (dados.mark && (acharCardPorKey(dados.leiId, dados.artKey)?.dataset.artigo)) || '';
+    const pop = document.createElement('div');
+    pop.id = 'lei-comment-popup';
+    pop.className = 'lei-comment-popup';
+    pop.innerHTML = `
+      <div class="lei-comment-popup-head">
+        <b>💬 Comentário${artLabel ? ' · Art. ' + escapeHtml(String(artLabel)) : ''}</b>
+        <button type="button" class="lei-comment-popup-x" title="Fechar">✕</button>
+      </div>
+      <textarea id="lei-comment-popup-txt" placeholder="Escreva seu comentário sobre este trecho..."></textarea>
+      <div class="lei-comment-popup-actions">
+        ${modo === 'editar' ? '<button type="button" class="btn danger sm" id="lei-comment-popup-del">Excluir</button>' : ''}
+        <button type="button" class="btn ghost sm" id="lei-comment-popup-cancel">Cancelar</button>
+        <button type="button" class="btn sm" id="lei-comment-popup-save" style="background:#2563eb;color:#fff">Salvar</button>
+      </div>`;
+    document.body.appendChild(pop);
+    const ta = pop.querySelector('#lei-comment-popup-txt');
+    if(modo === 'editar' && dados.mark) ta.value = dados.mark.comment || '';
+    pop.querySelector('.lei-comment-popup-x').onclick = fecharPopupComentarioLei;
+    pop.querySelector('#lei-comment-popup-cancel').onclick = fecharPopupComentarioLei;
+    pop.querySelector('#lei-comment-popup-save').onclick = () => {
+      const txt = ta.value.trim();
+      if(!txt){
+        window.mostrarToastLeis('⚠️ Digite um comentário antes de salvar.');
+        ta.focus();
+        return;
+      }
+      const agora = new Date().toISOString();
+      if(modo === 'editar' && dados.mark){
+        dados.mark.comment = txt;
+        dados.mark.editadoEm = agora;
+      } else {
+        const reg = getAnotacoesArtigo(dados.leiId, dados.artKey, true);
+        reg.marks.push({
+          id: leiUid(),
+          kind: 'comentario',
+          from: dados.from,
+          to: dados.to,
+          color: '#60a5fa',
+          text: dados.text || '',
+          comment: txt,
+          em: agora
+        });
+      }
+      salvarEditorLeis();
+      const card = acharCardPorKey(dados.leiId, dados.artKey);
+      if(card){
+        const top = salvarScrollLeitor();
+        renderAnotacoesArtigoLei(card, dados.leiId);
+        restaurarScrollLeitor(top);
+      }
+      fecharPopupComentarioLei();
+      window.mostrarToastLeis(modo === 'editar' ? '💬 Comentário atualizado!' : '💬 Comentário salvo!');
+    };
+    const delBtn = pop.querySelector('#lei-comment-popup-del');
+    if(delBtn){
+      delBtn.onclick = () => {
+        if(removerMarkLei(dados.leiId, dados.artKey, dados.mark.id)){
+          window.mostrarToastLeis('🧹 Comentário apagado');
+        }
+        fecharPopupComentarioLei();
+      };
+    }
+    // Posiciona próximo ao trecho/rect
+    const rect = dados.rect || { left: window.innerWidth / 2 - 150, bottom: window.innerHeight / 2, top: window.innerHeight / 2, right: window.innerWidth / 2 + 150 };
+    const popW = 330;
+    let left = Math.min(window.innerWidth - popW - 12, Math.max(12, rect.left));
+    let top = rect.bottom + 10;
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    setTimeout(() => {
+      const pr = pop.getBoundingClientRect();
+      if(pr.bottom > window.innerHeight - 10){
+        pop.style.top = Math.max(10, Math.min(window.innerHeight - pr.height - 10, rect.top - pr.height - 10)) + 'px';
+      }
+      ta.focus();
+    }, 0);
+  }
+
+  function calcularOffsetTextoLei(rootEl, node, offset){
+    try {
+      const pre = document.createRange();
+      pre.selectNodeContents(rootEl);
+      pre.setEnd(node, offset);
+      return pre.toString().length;
+    } catch(e){
+      return -1;
+    }
+  }
+
+  function leiBodyDoNode(node){
+    if(!node) return null;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    if(!el) return null;
+    const body = el.closest ? el.closest('.lei-artigo-body') : null;
+    const container = document.getElementById('lei-text-container');
+    if(!body || !container || !container.contains(body)) return null;
+    return body;
+  }
+
+  function leiHandleSelection(){
+    const lei = window.LEIS_STATE.leiAtiva;
+    if(!lei) return;
+    if(!leiEditorTool || !['destaque','riscar','comentar'].includes(leiEditorTool)) return;
+    const drawer = document.getElementById('lei-reader-drawer');
+    if(!drawer || !drawer.classList.contains('lei-drawer-open')) return;
+    if(document.getElementById('lei-comment-popup')) return;
+    const sel = window.getSelection();
+    if(!sel || sel.isCollapsed || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if(!range.toString().trim()) return;
+    const bodyStart = leiBodyDoNode(range.startContainer);
+    const bodyEnd = leiBodyDoNode(range.endContainer);
+    if(!bodyStart || !bodyEnd || bodyStart !== bodyEnd) return;
+    const card = bodyStart.closest('.lei-artigo-card');
+    if(!card) return;
+    const artKey = card.dataset.artKey;
+    const artNum = card.dataset.artigo || '';
+    if(!artKey) return;
+    const from = calcularOffsetTextoLei(bodyStart, range.startContainer, range.startOffset);
+    const to = calcularOffsetTextoLei(bodyStart, range.endContainer, range.endOffset);
+    if(from < 0 || to <= from) return;
+
+    const regExist = getAnotacoesArtigo(lei.id, artKey, false);
+    const marksExist = regExist ? regExist.marks : [];
+    const sobrepoe = marksExist.some(m => !(to <= m.from || from >= m.to));
+    if(sobrepoe){
+      sel.removeAllRanges();
+      window.mostrarToastLeis('⚠️ Já existe uma marcação nesse trecho. Use a borracha para apagar antes.');
+      return;
+    }
+    const texto = bodyStart.textContent.slice(from, to);
+    if(!texto.trim()) { sel.removeAllRanges(); return; }
+
+    if(leiEditorTool === 'comentar'){
+      const rect = range.getBoundingClientRect();
+      sel.removeAllRanges();
+      abrirPopupComentarioLei('novo', { leiId: lei.id, artKey, art: artNum, from, to, text: texto.trim().slice(0, 240), rect });
+      return;
+    }
+
+    const kind = leiEditorTool;
+    const agora = new Date().toISOString();
+    const reg = getAnotacoesArtigo(lei.id, artKey, true);
+    reg.marks.push({
+      id: leiUid(),
+      kind,
+      from,
+      to,
+      color: kind === 'riscar' ? '#f87171' : leiEditorColor,
+      text: texto.trim().slice(0, 240),
+      em: agora
+    });
+    salvarEditorLeis();
+    sel.removeAllRanges();
+    const top = salvarScrollLeitor();
+    renderAnotacoesArtigoLei(card, lei.id);
+    restaurarScrollLeitor(top);
+    sincronizarLeituraLeitor(lei.id);
+    window.mostrarToastLeis(kind === 'riscar' ? '~~ Trecho riscado!' : '🟡 Trecho grifado!');
+  }
+
+  window.limparAnotacoesArtigo = function(leiId, artKey){
+    if(!confirm('Limpar grifos, riscos, comentários e traços deste artigo?')) return;
+    const all = window.LEIS_STATE.editor || {};
+    if(all[leiId]) delete all[leiId][artKey];
+    if(all[leiId] && !Object.keys(all[leiId]).length) delete all[leiId];
+    salvarEditorLeis();
+    const card = acharCardPorKey(leiId, artKey);
+    if(card){
+      const top = salvarScrollLeitor();
+      renderAnotacoesArtigoLei(card, leiId);
+      restaurarScrollLeitor(top);
+    }
+    window.mostrarToastLeis('🧽 Anotações do artigo apagadas.');
+  };
+
+  window.limparAnotacoesLeiAtiva = function(){
+    const lei = window.LEIS_STATE.leiAtiva;
+    if(!lei) return;
+    const all = window.LEIS_STATE.editor || {};
+    if(!all[lei.id] || !Object.keys(all[lei.id]).length){
+      window.mostrarToastLeis('Nenhuma anotação para limpar nesta lei.');
+      return;
+    }
+    if(!confirm('Limpar todas as anotações (grifos, riscos, comentários e traços) desta lei?')) return;
+    delete all[lei.id];
+    salvarEditorLeis();
+    const top = salvarScrollLeitor();
+    window.renderAnotacoesLei(lei.id);
+    restaurarScrollLeitor(top);
+    window.mostrarToastLeis('🧽 Todas as anotações desta lei foram apagadas.');
+  };
+
+  // ===== PARSER DE MARKDOWN JURÍDICO =====
   function parseLegalMarkdown(rawText, leiId){
     if(!rawText) return '<div class="empty">Conteúdo não disponível.</div>';
     
@@ -196,6 +1292,7 @@
     let inArtigo = false;
     let currentArtNum = '';
     let pendingEpigrafe = '';
+    const artOccurrences = {};
 
     function fecharArtigoSeAberto(){
       if(inArtigo){
@@ -308,10 +1405,12 @@
         const isFav = favs.includes(currentArtNum);
         const isSel = selArr.includes(currentArtNum);
         const rubrica = pendingEpigrafe;
+        const artOcc = (artOccurrences[currentArtNum] = (artOccurrences[currentArtNum] || 0) + 1);
+        const artKey = currentArtNum + '#' + artOcc;
         pendingEpigrafe = '';
 
         html.push(`
-          <div class="lei-artigo-card ${isSel ? 'lei-art-selecionado' : ''}" id="${cleanId}" data-artigo="${currentArtNum}">
+          <div class="lei-artigo-card ${isSel ? 'lei-art-selecionado' : ''}" id="${cleanId}" data-artigo="${currentArtNum}" data-art-key="${escapeHtml(artKey)}">
             <div class="lei-artigo-header">
               <div class="lei-artigo-info">
                 <label class="lei-art-chk-wrap" title="${isSel ? 'Desmarcar artigo' : 'Selecionar artigo para caderno de revisão / PDF / IA'}">
@@ -320,11 +1419,15 @@
                 </label>
                 <span class="lei-artigo-tag">${artTag}</span>
                 ${rubrica ? `<span class="lei-artigo-rubrica" title="Rubrica / Nome Jurídico">⚡ ${escapeHtml(rubrica)}</span>` : ''}
+                <span class="lei-lido-badge" style="display:none"></span>
               </div>
               <div class="lei-artigo-actions">
-                <button class="btn-lei-icon ${isFav?'active':''}" onclick="toggleFavoritoArtigo('${leiId}', '${currentArtNum}')" title="${isFav?'Remover dos artigos para revisão':'Marcar este artigo para revisão'}">⭐ <span class="btn-lei-text">Revisar</span></button>
-                <button class="btn-lei-icon" onclick="copiarArtigoTexto('${leiId}', '${cleanId}', '${currentArtNum}')" title="Copiar texto oficial formatado">📋 <span class="btn-lei-text">Copiar</span></button>
-                <button class="btn-lei-icon" onclick="enviarArtigoTrilium('${leiId}', '${currentArtNum}')" title="Criar ou abrir anotação deste artigo no Trilium Notes">📝 <span class="btn-lei-text">Nota</span></button>
+                <button type="button" class="btn-lei-icon btn-lei-lido" onclick="toggleArtigoLido('${leiId}','${artKey}','${currentArtNum}')" title="Marcar este artigo como lido">✓ <span class="btn-lei-text">Li</span></button>
+                <button type="button" class="btn-lei-icon btn-lei-ate" onclick="marcarLeituraAteAqui('${leiId}','${artKey}','${currentArtNum}')" title="Marcar este artigo e todos os anteriores como lidos e salvar onde parei">📍 <span class="btn-lei-text">Li até aqui</span></button>
+                <button type="button" class="btn-lei-icon ${isFav?'active':''}" onclick="toggleFavoritoArtigo('${leiId}', '${currentArtNum}')" title="${isFav?'Remover dos artigos para revisão':'Marcar este artigo para revisão'}">⭐ <span class="btn-lei-text">Revisar</span></button>
+                <button type="button" class="btn-lei-icon" onclick="copiarArtigoTexto('${leiId}', '${cleanId}', '${currentArtNum}')" title="Copiar texto oficial formatado">📋 <span class="btn-lei-text">Copiar</span></button>
+                <button type="button" class="btn-lei-icon" onclick="enviarArtigoTrilium('${leiId}', '${currentArtNum}')" title="Criar ou abrir anotação deste artigo no Trilium Notes">📝 <span class="btn-lei-text">Nota</span></button>
+                <button type="button" class="btn-lei-icon lei-btn-limpar-anot" style="display:none" onclick="limparAnotacoesArtigo('${leiId}','${artKey}')" title="Limpar grifos, riscos, comentários e traços deste artigo">🧽</button>
               </div>
             </div>
             <div class="lei-artigo-body">
@@ -531,8 +1634,9 @@
     const cardsHtml = leisFiltradas.length ? leisFiltradas.map(lei => {
       const favCount = (window.LEIS_STATE.favoritos[lei.id] || []).length;
       const badgeCls = lei.categoria.includes('PE') ? 'b-amber' : (lei.categoria.includes('RN') ? 'b-green' : 'b-blue');
+      const progHtml = renderCardProgressoLei(lei.id);
       return `
-        <div class="card lei-card" style="display:flex;flex-direction:column;justify-content:space-between;transition:transform .15s,box-shadow .15s">
+        <div class="card lei-card" data-lei-card="${lei.id}" style="display:flex;flex-direction:column;justify-content:space-between;transition:transform .15s,box-shadow .15s">
           <div>
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px">
               <div style="display:flex;align-items:center;gap:8px">
@@ -542,7 +1646,7 @@
                   <span class="muted" style="font-size:12px">${escapeHtml(lei.numero)}</span>
                 </div>
               </div>
-              <span class="badge ${badgeCls}" style="font-size:11px">${lei.categoria}</span>
+              <span class="badge ${badgeCls}" style="font-size:11px">${escapeHtml(lei.categoria)}</span>
             </div>
             
             <p style="font-size:12px;color:var(--muted);line-height:1.5;margin:8px 0 12px;min-height:36px">
@@ -554,10 +1658,11 @@
               <span class="chip c-none" style="font-size:11px">📚 ${lei.materia}</span>
               ${favCount ? `<span class="chip c-amber" style="font-size:11px">⭐ ${favCount} marcado(s)</span>` : ''}
             </div>
+            <div id="lei-card-prog-${lei.id}">${progHtml}</div>
           </div>
 
           <div style="display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:10px;margin-top:auto">
-            <button class="btn sm" style="flex:1;background:linear-gradient(90deg,var(--accent),var(--accent2));font-weight:700" onclick="abrirLeitorLei('${lei.id}')">📖 Abrir Vade Mecum</button>
+            <button class="btn sm" style="flex:1;background:linear-gradient(90deg,var(--accent),var(--accent2));font-weight:700" onclick="continuarLeituraLei('${lei.id}')">📖 Abrir Vade Mecum</button>
             <button class="btn ghost sm" onclick="abrirSumarioModal('${lei.id}')" title="Ver Capítulos e Títulos">📑 Capítulos</button>
             ${lei.fonte ? `<a href="${lei.fonte}" target="_blank" rel="noopener" class="btn ghost sm" style="text-decoration:none;display:inline-flex;align-items:center" title="Abrir texto oficial no Planalto/ALERN/ALEPE">🌐</a>` : ''}
           </div>
@@ -582,10 +1687,11 @@
             ⚖️ Vade Mecum & Legislação do Edital
             <span class="badge b-purple" style="font-size:12px">${leisAtivas.length} Leis Ativas</span>
           </h2>
-          <span class="muted" style="font-size:12px">Configurado para: <b>${escapeHtml(nomeConcursoAtual)}</b> · Consulte artigos, copie fundamentações e grife trechos</span>
+          <span class="muted" style="font-size:12px">Configurado para: <b>${escapeHtml(nomeConcursoAtual)}</b> · Consulte artigos, acompanhe o que já leu e grife/faça anotações nos trechos importantes</span>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button class="btn sm" style="background:#2563eb;color:#fff;font-weight:700" onclick="abrirConfigLeisModal()">⚙️ Selecionar Leis (${leisAtivas.length}/${cat.length})</button>
+          <button class="btn ghost sm" onclick="abrirProgressoLeituraModal()">📖 Progresso de Leitura</button>
           <button class="btn ghost sm" onclick="abrirFavoritosModal()">⭐ Artigos Marcados (${contarTodosFavoritos()})</button>
           <button class="btn ghost sm" onclick="abrirModalMeusArtigos()" style="border-color:var(--accent);color:var(--text);font-weight:700" title="Ver caderno de artigos selecionados para PDF e IA">📦 Meus Artigos (<span id="lei-total-selecionados-badge">${contarTotalSelecionados()}</span>)</button>
         </div>
@@ -1009,18 +2115,7 @@
     let leis = cat.filter(l => ativasIds.includes(l.id));
     if(!leis.length) leis = cat;
 
-    const listHtml = leis.map(lei => `
-      <div class="card" style="padding:10px 14px;background:var(--card2);border:1px solid var(--border);border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:border-color .15s" onclick="fecharModalHub();abrirLeitorLei('${lei.id}')">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0">
-          <span style="font-size:24px">${lei.icone||'⚖️'}</span>
-          <div>
-            <b style="font-size:14px;color:var(--text);display:block">${escapeHtml(lei.nome)}</b>
-            <span class="muted" style="font-size:11px">${escapeHtml(lei.numero)} · ${lei.total_artigos} artigos</span>
-          </div>
-        </div>
-        <button class="btn sm" style="background:#2563eb;color:#fff;font-weight:700">Abrir ➔</button>
-      </div>
-    `).join('');
+    const listHtml = leis.map(lei => renderLeiHubItem(lei)).join('');
 
     let m = document.getElementById('lei-hub-modal');
     if(!m){
@@ -1101,18 +2196,7 @@
       return;
     }
 
-    container.innerHTML = leis.map(lei => `
-      <div class="card" style="padding:10px 14px;background:var(--card2);border:1px solid var(--border);border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:border-color .15s" onclick="fecharModalHub();abrirLeitorLei('${lei.id}')">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0">
-          <span style="font-size:24px">${lei.icone||'⚖️'}</span>
-          <div>
-            <b style="font-size:14px;color:var(--text);display:block">${escapeHtml(lei.nome)}</b>
-            <span class="muted" style="font-size:11px">${escapeHtml(lei.numero)} · ${lei.total_artigos} artigos</span>
-          </div>
-        </div>
-        <button class="btn sm" style="background:#2563eb;color:#fff;font-weight:700">Abrir ➔</button>
-      </div>
-    `).join('');
+    container.innerHTML = leis.map(lei => renderLeiHubItem(lei)).join('');
   };
 
   // TOAST NOTIFICATION MODERNO PARA LEIS
@@ -1202,8 +2286,21 @@
     const lei = window.LEIS_STATE.catalogo.find(l => l.id === leiId);
     if(!lei){ window.mostrarToastLeis('⚠️ Legislação não encontrada: ' + leiId); return; }
 
+    let alvoArt = null;
+    let alvoKey = null;
+    if(artigoAlvo && typeof artigoAlvo === 'object'){
+      alvoKey = artigoAlvo.key || null;
+      alvoArt = artigoAlvo.art != null ? String(artigoAlvo.art) : null;
+    } else if(artigoAlvo != null){
+      alvoArt = String(artigoAlvo);
+    }
+
     window.LEIS_STATE.leiAtiva = lei;
-    window.LEIS_STATE.artigoAtivo = artigoAlvo || null;
+    window.LEIS_STATE.artigoAtivo = alvoKey || alvoArt || null;
+    leiEditorTool = null;
+    leiDrawState = null;
+    leiPosicaoAtual = null;
+    fecharPopupComentarioLei();
 
     // Aplica preferência de fonte salva
     const savedFontSize = localStorage.getItem('aprova_lei_font_size') || '15';
@@ -1238,7 +2335,7 @@
           <!-- Pulo Rápido para Artigo -->
           <div class="lei-jump-box">
             <span style="font-size:11.5px;font-weight:700;color:var(--muted)">Art.:</span>
-            <input type="text" id="lei-quick-jump" placeholder="ex: 121" value="${artigoAlvo||''}" onkeydown="if(event.key==='Enter')pularParaArtigo(this.value)">
+            <input type="text" id="lei-quick-jump" placeholder="ex: 121" value="${alvoArt||''}" onkeydown="if(event.key==='Enter')pularParaArtigo(this.value)">
             <button class="btn sm" style="padding:4px 10px;font-size:12px;font-weight:700" onclick="pularParaArtigo(document.getElementById('lei-quick-jump').value)">Ir</button>
           </div>
 
@@ -1261,6 +2358,9 @@
           </div>
         </div>
 
+        ${renderBarraLeituraLeiHtml()}
+        ${montarBarraEditorLeiHtml()}
+
         <!-- Corpo Principal com Sumário Lateral e Texto -->
         <div class="lei-reader-body">
           <!-- Sumário Lateral (Capítulos / Títulos) -->
@@ -1269,7 +2369,7 @@
               <span>📑 Sumário</span>
               <button class="btn ghost sm" onclick="toggleSumarioLateral()" style="padding:1px 5px;font-size:10px">◀</button>
             </div>
-            <div id="lei-toc-list" style="overflow-y:auto;max-height:calc(100vh - 160px)">
+            <div id="lei-toc-list" style="overflow-y:auto;max-height:calc(100vh - 240px)">
               ${(lei.toc||[]).map(t => {
                 const indent = t.level === 3 ? 'padding-left:18px;' : (t.level >= 4 ? 'padding-left:26px;' : 'padding-left:8px;');
                 const weight = t.level <= 2 ? 'font-weight:700;color:var(--text);' : 'color:var(--muted);';
@@ -1283,7 +2383,7 @@
           </aside>
 
           <!-- Texto Integral da Lei -->
-          <main class="lei-reader-text" id="lei-text-container">
+          <main class="lei-reader-text" id="lei-text-container" onscroll="leiAoRolarLeitor()">
             <div class="empty"><span class="big">⏳</span>Carregando texto oficial...</div>
           </main>
         </div>
@@ -1293,18 +2393,81 @@
       </div>
     `;
 
-    carregarConteudoLei(lei, artigoAlvo);
+    atualizarToolbarEditorLei();
+    atualizarProgressoLeitor(lei.id);
+    carregarConteudoLei(lei, alvoKey, alvoArt);
     atualizarBarraFlutuanteSelecao();
   };
 
-  async function carregarConteudoLei(lei, artigoAlvo){
+  function finalizarRenderConteudoLei(lei, alvoKey, alvoArt){
+    const container = document.getElementById('lei-text-container');
+    if(!container) return;
+    const leiId = lei.id;
+    capturarCorposLimpos(leiId);
+    sincronizarCheckboxesLeitor(leiId);
+    sincronizarLeituraLeitor(leiId);
+    window.renderAnotacoesLei(leiId);
+    container.classList.toggle('lei-anotacoes-ocultas', !leiMostrarAnotacoes);
+    atualizarToolbarEditorLei();
+    atualizarProgressoLeitor(leiId);
+
+    const reg = getLeituraLei(leiId);
+    let cardAlvo = null;
+    let toastMsg = null;
+    let artInput = alvoArt || '';
+
+    if(alvoKey){
+      cardAlvo = acharCardPorKey(leiId, alvoKey);
+      if(cardAlvo){
+        toastMsg = `📍 Artigo ${cardAlvo.dataset.artigo || alvoArt || ''}`;
+        artInput = cardAlvo.dataset.artigo || alvoArt || '';
+      } else if(alvoArt){
+        cardAlvo = acharCardPorArtigo(alvoArt);
+      }
+    } else if(alvoArt){
+      cardAlvo = acharCardPorArtigo(alvoArt);
+      if(cardAlvo){
+        const ehUltimo = reg && reg.ultimo && reg.ultimo.key === cardAlvo.dataset.artKey;
+        toastMsg = ehUltimo
+          ? `📍 Retomando do Art. ${reg.ultimo.art || alvoArt} · última leitura ${formatarDataLeitura(reg.ultimo.em)}`
+          : `📍 Artigo ${alvoArt}`;
+      }
+    } else if(reg && reg.ultimo){
+      cardAlvo = reg.ultimo.key ? acharCardPorKey(leiId, reg.ultimo.key) : null;
+      if(!cardAlvo) cardAlvo = acharCardPorArtigo(reg.ultimo.art);
+      if(cardAlvo){
+        toastMsg = `📍 Retomando do Art. ${reg.ultimo.art || cardAlvo.dataset.artigo} · última leitura ${formatarDataLeitura(reg.ultimo.em)}`;
+        artInput = reg.ultimo.art || cardAlvo.dataset.artigo || '';
+      }
+    } else if(reg && reg.posicao){
+      cardAlvo = reg.posicao.key ? acharCardPorKey(leiId, reg.posicao.key) : null;
+      if(!cardAlvo) cardAlvo = acharCardPorArtigo(reg.posicao.art);
+      if(cardAlvo){
+        toastMsg = `👁️ Retomando da última posição: Art. ${reg.posicao.art || cardAlvo.dataset.artigo} · ${formatarDataLeitura(reg.posicao.em)}`;
+        artInput = reg.posicao.art || cardAlvo.dataset.artigo || '';
+      }
+    }
+
+    setTimeout(() => {
+      if(cardAlvo){
+        rolarParaCardArtigoLei(cardAlvo, false);
+        const jumpInp = document.getElementById('lei-quick-jump');
+        if(jumpInp && artInput) jumpInp.value = artInput;
+        if(toastMsg) window.mostrarToastLeis(toastMsg);
+      } else if(alvoArt || alvoKey){
+        window.mostrarToastLeis(`⚠️ Artigo ${alvoArt || ''} não encontrado nesta lei.`);
+      }
+      detectarArtigoAtualLeitor();
+    }, 120);
+  }
+
+  async function carregarConteudoLei(lei, alvoKey, alvoArt){
     const container = document.getElementById('lei-text-container');
     if(!container) return;
 
     if(window.LEIS_STATE.cacheConteudo[lei.id]){
       container.innerHTML = window.LEIS_STATE.cacheConteudo[lei.id];
-      sincronizarCheckboxesLeitor(lei.id);
-      if(artigoAlvo) setTimeout(()=>pularParaArtigo(artigoAlvo), 100);
+      finalizarRenderConteudoLei(lei, alvoKey, alvoArt);
       return;
     }
 
@@ -1321,8 +2484,7 @@
       const parsedHtml = parseLegalMarkdown(rawText, lei.id);
       window.LEIS_STATE.cacheConteudo[lei.id] = parsedHtml;
       container.innerHTML = parsedHtml;
-      sincronizarCheckboxesLeitor(lei.id);
-      if(artigoAlvo) setTimeout(()=>pularParaArtigo(artigoAlvo), 150);
+      finalizarRenderConteudoLei(lei, alvoKey, alvoArt);
     } catch(e) {
       container.innerHTML = `
         <div class="empty" style="color:var(--red)">
@@ -1335,9 +2497,20 @@
   }
 
   window.fecharLeitorLei = function(){
+    fecharPopupComentarioLei();
+    clearTimeout(leiScrollTimer);
+    leiScrollTimer = null;
+    leiEditorTool = null;
+    leiDrawState = null;
+    leiPosicaoAtual = null;
     const drawer = document.getElementById('lei-reader-drawer');
+    const estavaAberto = !!(drawer && drawer.classList.contains('lei-drawer-open'));
     if(drawer) drawer.className = '';
     window.LEIS_STATE.leiAtiva = null;
+    const viewLeis = document.getElementById('view-leis');
+    if(estavaAberto && viewLeis && viewLeis.classList.contains('active') && typeof window.renderLeisView === 'function'){
+      window.renderLeisView();
+    }
   };
 
   window.toggleDrawerFullscreen = function(){
@@ -3540,9 +4713,37 @@ ${artigosBlocoTxt}
     }
   };
 
+  // Aplicação de grifos/riscos/comentários ao selecionar texto com ferramenta ativa
+  function leiPodeProcessarSelecao(e){
+    if(!window.LEIS_STATE.leiAtiva) return false;
+    if(!leiEditorTool || !['destaque','riscar','comentar'].includes(leiEditorTool)) return false;
+    const alvo = e && e.target;
+    if(alvo && alvo.closest && alvo.closest('.lei-editor-bar, .lei-comment-popup')) return false;
+    const drawer = document.getElementById('lei-reader-drawer');
+    return !!(drawer && drawer.classList.contains('lei-drawer-open'));
+  }
+
+  document.addEventListener('mouseup', (e) => {
+    if(!leiPodeProcessarSelecao(e)) return;
+    setTimeout(() => { leiHandleSelection(); }, 10);
+  });
+
+  document.addEventListener('touchend', (e) => {
+    if(!leiPodeProcessarSelecao(e)) return;
+    setTimeout(() => { leiHandleSelection(); }, 350);
+  });
+
   // Tecla de atalho Escape para fechar qualquer modal ou leitor
   document.addEventListener('keydown', (e)=>{
     if(e.key === 'Escape'){
+      if(document.getElementById('lei-comment-popup')){
+        fecharPopupComentarioLei();
+        return;
+      }
+      if(window.LEIS_STATE.leiAtiva && leiEditorTool){
+        window.leiSetTool(null);
+        return;
+      }
       window.fecharModalFavoritos();
       window.fecharModalHub();
       window.fecharConfigLeisModal();
@@ -3550,7 +4751,9 @@ ${artigosBlocoTxt}
       window.fecharModalMeusArtigos();
       window.fecharModalOpcoesPDF();
       window.fecharModalOpcoesIA();
-      window.fecharLeitorLei();
+      window.fecharModalProgressoLeitura();
+      const drawer = document.getElementById('lei-reader-drawer');
+      if(drawer && drawer.classList.contains('lei-drawer-open')) window.fecharLeitorLei();
     }
   });
 
