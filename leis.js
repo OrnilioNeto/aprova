@@ -3618,6 +3618,225 @@
     window.mostrarToastLeis(`✨ ${adicionados} artigo(s) favorito(s) adicionado(s) à seleção!`);
   };
 
+  // =========================================================================
+  // ESCOPO TEMPORÁRIO DE EXPORTAÇÃO (PDF / RESUMO IA)
+  // A seleção salva continua intacta; o usuário escolhe o subconjunto na hora.
+  // =========================================================================
+  function ordenarIdsLeis(ids){
+    const cat = window.LEIS_STATE.catalogo || [];
+    return ids.slice().sort((a, b) => {
+      const ia = cat.findIndex(l => l && l.id === a);
+      const ib = cat.findIndex(l => l && l.id === b);
+      return (ia < 0 ? 99999 : ia) - (ib < 0 ? 99999 : ib);
+    });
+  }
+
+  function copiarSelecaoPorLei(sel, filtroLeiId){
+    const out = {};
+    const ids = Object.keys(sel || {}).filter(id => Array.isArray(sel[id]) && sel[id].length);
+    ordenarIdsLeis(ids).forEach(id => {
+      if(filtroLeiId && id !== filtroLeiId) return;
+      out[id] = sel[id].map(a => String(a).trim()).sort(compararArtigosNaturais);
+    });
+    return out;
+  }
+
+  function iniciarEscopoExportacao(filtroLeiId){
+    const escopo = copiarSelecaoPorLei(window.LEIS_STATE.selecao || {}, filtroLeiId);
+    window.LEIS_STATE.escopoExportacao = escopo;
+    return escopo;
+  }
+
+  function obterEscopoExportacaoEfetivo(){
+    const sel = window.LEIS_STATE.selecao || {};
+    const esc = window.LEIS_STATE.escopoExportacao;
+    if(!esc || typeof esc !== 'object') return copiarSelecaoPorLei(sel);
+    const out = {};
+    ordenarIdsLeis(Object.keys(esc)).forEach(leiId => {
+      const selecionados = Array.isArray(sel[leiId]) ? sel[leiId] : [];
+      const escolhidos = Array.isArray(esc[leiId])
+        ? esc[leiId].filter(a => selecionados.includes(a))
+        : [];
+      if(escolhidos.length) out[leiId] = escolhidos.slice().sort(compararArtigosNaturais);
+    });
+    return out;
+  }
+
+  function contarArtigosEscopo(escopo){
+    return Object.values(escopo || {}).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
+  }
+
+  function montarHtmlEscopoExportacao(contexto){
+    const sel = window.LEIS_STATE.selecao || {};
+    const escopo = window.LEIS_STATE.escopoExportacao || {};
+    const cat = window.LEIS_STATE.catalogo || [];
+    const leiIds = ordenarIdsLeis(Object.keys(sel).filter(id => Array.isArray(sel[id]) && sel[id].length));
+    const totalSel = contarTotalSelecionados();
+    const incluidos = contarArtigosEscopo(obterEscopoExportacaoEfetivo());
+    const rotulo = contexto === 'pdf' ? 'no PDF' : 'na análise';
+
+    const lawsHtml = leiIds.map(leiId => {
+      const lei = cat.find(l => l && l.id === leiId) || { nome: leiId, icone: '⚖️' };
+      const artsSel = sel[leiId].map(a => String(a).trim()).sort(compararArtigosNaturais);
+      const artsEsc = Array.isArray(escopo[leiId]) ? escopo[leiId] : [];
+      const marcados = artsSel.filter(a => artsEsc.includes(a));
+      const todos = artsSel.length > 0 && marcados.length === artsSel.length;
+      const openAttr = leiIds.length <= 2 ? ' open' : '';
+      return `
+        <details class="lei-escopo-law" data-escopo-lei="${leiId}"${openAttr}>
+          <summary>
+            <input type="checkbox" class="lei-escopo-cb-lei" data-escopo-lei="${leiId}" ${todos ? 'checked' : ''} onclick="event.stopPropagation()" onchange="event.stopPropagation();leiEscopoToggleLei('${leiId}', this.checked)">
+            <span>${lei.icone || '⚖️'} ${escapeHtml(lei.nome)}</span>
+            <span class="muted lei-escopo-law-count" style="margin-left:auto;font-weight:600;font-size:11px">${marcados.length}/${artsSel.length}</span>
+          </summary>
+          <div class="lei-escopo-arts">
+            ${artsSel.map(art => {
+              const marcado = artsEsc.includes(art);
+              return `<label class="lei-escopo-art-chip ${marcado ? 'sel' : ''}">
+                <input type="checkbox" class="lei-escopo-cb-art" data-escopo-lei="${leiId}" data-art="${escAttrLei(art)}" ${marcado ? 'checked' : ''} onchange="leiEscopoToggleArtigo('${leiId}', this.dataset.art, this.checked)">
+                <span>Art. ${escapeHtml(art)}</span>
+              </label>`;
+            }).join('')}
+          </div>
+        </details>`;
+    }).join('');
+
+    return `
+      <div class="lei-escopo-box" data-escopo-contexto="${contexto}">
+        <div class="lei-escopo-head">
+          <div>
+            <b style="font-size:13px;color:var(--text)">📌 Artigos incluídos ${rotulo}</b>
+            <span class="muted" style="font-size:11.5px;margin-left:6px" data-escopo-resumo>${incluidos} de ${totalSel} artigo(s) selecionado(s)</span>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="btn ghost sm" style="font-size:11px;padding:3px 7px" onclick="leiEscopoMarcarTodos(true)">☑️ Todos</button>
+            <button type="button" class="btn ghost sm" style="font-size:11px;padding:3px 7px" onclick="leiEscopoMarcarTodos(false)">✕ Nenhum</button>
+          </div>
+        </div>
+        <div class="lei-escopo-list">${lawsHtml}</div>
+        <div class="muted" style="font-size:10.5px;margin-top:6px">Desmarque leis ou artigos que não deseja incluir agora. Isso não altera a seleção salva no seu caderno.</div>
+      </div>`;
+  }
+
+  function atualizarSeletorBlocosIA(totalArtigos){
+    const wrap = document.getElementById('lei-ia-blocos-wrap');
+    if(!wrap) return;
+    if(totalArtigos <= 25){
+      wrap.innerHTML = '';
+      return;
+    }
+    const numBlocos = Math.ceil(totalArtigos / 25);
+    wrap.innerHTML = `
+      <div style="background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.25);border-radius:8px;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <span style="font-size:12px;color:var(--text)"><b>Divisão em blocos (${totalArtigos} artigos):</b> selecione o bloco para processar:</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${Array.from({length: numBlocos}).map((_, i) => `
+            <button type="button" class="btn sm" style="font-size:11px;padding:3px 8px" onclick="executarSinteseIA(window.LEIS_STATE.perfilIaAtivo || 'esquematizado', ${i + 1})">Bloco ${i + 1} (${i * 25 + 1} a ${Math.min((i + 1) * 25, totalArtigos)})</button>
+          `).join('')}
+        </div>
+      </div>`;
+  }
+
+  function limparPreviewIANaMudancaEscopo(){
+    if(!window.LEIS_STATE.ultimaSintese) return;
+    window.LEIS_STATE.ultimaSintese = null;
+    const container = document.getElementById('lei-ia-preview-container');
+    const actionsBar = document.getElementById('lei-ia-actions-bar');
+    if(container){
+      container.innerHTML = `<div class="empty" style="padding:25px 0"><span class="big">💡</span>Escopo alterado. Clique em <b>✨ Gerar Síntese</b> para gerar a análise com os artigos selecionados acima.</div>`;
+    }
+    if(actionsBar) actionsBar.style.display = 'none';
+  }
+
+  function atualizarResumosModaisEscopo(){
+    const incluidos = contarArtigosEscopo(obterEscopoExportacaoEfetivo());
+    const totalSel = contarTotalSelecionados();
+    const pdfCount = document.getElementById('pdf-escopo-count');
+    if(pdfCount) pdfCount.textContent = String(incluidos);
+    const iaCount = document.getElementById('ia-escopo-count');
+    if(iaCount) iaCount.textContent = String(incluidos);
+    const iaTotal = document.getElementById('ia-escopo-total-label');
+    if(iaTotal) iaTotal.textContent = `${incluidos} de ${totalSel}`;
+    if(document.getElementById('lei-ia-opcoes-modal') && document.getElementById('lei-ia-opcoes-modal').classList.contains('lei-modal-open')){
+      atualizarSeletorBlocosIA(incluidos);
+    }
+  }
+
+  function atualizarUIsEscopoExportacao(){
+    const sel = window.LEIS_STATE.selecao || {};
+    const escopo = window.LEIS_STATE.escopoExportacao || {};
+    document.querySelectorAll('.lei-escopo-box').forEach(box => {
+      box.querySelectorAll('.lei-escopo-cb-lei').forEach(cb => {
+        const leiId = cb.dataset.escopoLei;
+        const arts = Array.isArray(sel[leiId]) ? sel[leiId] : [];
+        const marcados = arts.filter(a => Array.isArray(escopo[leiId]) && escopo[leiId].includes(a)).length;
+        cb.checked = arts.length > 0 && marcados === arts.length;
+        cb.indeterminate = marcados > 0 && marcados < arts.length;
+        const law = cb.closest('.lei-escopo-law');
+        if(law){
+          const cnt = law.querySelector('.lei-escopo-law-count');
+          if(cnt) cnt.textContent = `${marcados}/${arts.length}`;
+        }
+      });
+      box.querySelectorAll('.lei-escopo-cb-art').forEach(cb => {
+        const leiId = cb.dataset.escopoLei;
+        const art = cb.dataset.art;
+        const marcado = Array.isArray(escopo[leiId]) && escopo[leiId].includes(art);
+        cb.checked = marcado;
+        const chip = cb.closest('.lei-escopo-art-chip');
+        if(chip) chip.classList.toggle('sel', marcado);
+      });
+      const resumo = box.querySelector('[data-escopo-resumo]');
+      if(resumo) resumo.textContent = `${contarArtigosEscopo(obterEscopoExportacaoEfetivo())} de ${contarTotalSelecionados()} artigo(s) selecionado(s)`;
+    });
+    atualizarResumosModaisEscopo();
+  }
+
+  window.leiEscopoToggleLei = function(leiId, checked){
+    const selArts = (window.LEIS_STATE.selecao || {})[leiId] || [];
+    if(!window.LEIS_STATE.escopoExportacao || typeof window.LEIS_STATE.escopoExportacao !== 'object'){
+      window.LEIS_STATE.escopoExportacao = {};
+    }
+    const esc = window.LEIS_STATE.escopoExportacao;
+    if(checked && selArts.length){
+      esc[leiId] = selArts.map(a => String(a).trim()).sort(compararArtigosNaturais);
+    } else {
+      delete esc[leiId];
+    }
+    limparPreviewIANaMudancaEscopo();
+    atualizarUIsEscopoExportacao();
+  };
+
+  window.leiEscopoToggleArtigo = function(leiId, art, checked){
+    const selArts = ((window.LEIS_STATE.selecao || {})[leiId] || []).map(a => String(a).trim());
+    if(!selArts.includes(String(art))) return;
+    if(!window.LEIS_STATE.escopoExportacao || typeof window.LEIS_STATE.escopoExportacao !== 'object'){
+      window.LEIS_STATE.escopoExportacao = {};
+    }
+    const esc = window.LEIS_STATE.escopoExportacao;
+    if(!Array.isArray(esc[leiId])) esc[leiId] = [];
+    const idx = esc[leiId].indexOf(art);
+    if(checked){
+      if(idx < 0) esc[leiId].push(String(art));
+    } else if(idx >= 0){
+      esc[leiId].splice(idx, 1);
+    }
+    if(!esc[leiId].length) delete esc[leiId];
+    else esc[leiId].sort(compararArtigosNaturais);
+    limparPreviewIANaMudancaEscopo();
+    atualizarUIsEscopoExportacao();
+  };
+
+  window.leiEscopoMarcarTodos = function(marcar){
+    if(marcar){
+      window.LEIS_STATE.escopoExportacao = copiarSelecaoPorLei(window.LEIS_STATE.selecao || {});
+    } else {
+      window.LEIS_STATE.escopoExportacao = {};
+    }
+    limparPreviewIANaMudancaEscopo();
+    atualizarUIsEscopoExportacao();
+  };
+
   // Modal "Meus Artigos" (Revisão da Seleção Multi-Leis)
   window.abrirModalMeusArtigos = function(){
     const sel = window.LEIS_STATE.selecao || {};
@@ -3653,12 +3872,16 @@
                 <span class="muted" style="font-size:11px;margin-left:6px">${arts.length} artigo(s)</span>
               </div>
             </div>
-            <button class="btn danger sm" onclick="removerLeiDaSelecao('${leiId}')" style="font-size:11px;padding:2px 8px">Desmarcar Lei</button>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end">
+              <button class="btn sm" onclick="fecharModalMeusArtigos();abrirModalOpcoesPDF('${leiId}')" title="Gerar PDF apenas dos artigos selecionados desta lei" style="font-size:11px;padding:2px 8px;background:rgba(37,99,235,.15);border:1px solid var(--blue);color:var(--text)">📄 PDF só desta lei</button>
+              <button class="btn sm" onclick="fecharModalMeusArtigos();abrirModalOpcoesIA('${leiId}')" title="Gerar resumo com IA apenas dos artigos selecionados desta lei" style="font-size:11px;padding:2px 8px;background:rgba(139,92,246,.15);border:1px solid var(--accent);color:var(--text)">✨ IA só desta lei</button>
+              <button class="btn danger sm" onclick="removerLeiDaSelecao('${leiId}')" style="font-size:11px;padding:2px 8px">Desmarcar Lei</button>
+            </div>
           </div>
           <div class="meus-art-chips">
             ${arts.map(art => `
               <span class="meus-art-chip">
-                Art. ${art}
+                Art. ${escapeHtml(String(art))}
                 <button onclick="removerArtigoSelecao('${leiId}', '${art}')" title="Remover Art. ${art}">✕</button>
               </span>
             `).join('')}
@@ -3809,10 +4032,17 @@
   // GERADOR DE PDF DIDÁTICO
   // =========================================================================
 
-  window.abrirModalOpcoesPDF = function(){
-    const totalArtigos = contarTotalSelecionados();
-    if(totalArtigos === 0){
+  window.abrirModalOpcoesPDF = function(filtroLeiId){
+    const totalSel = contarTotalSelecionados();
+    if(totalSel === 0){
       window.mostrarToastLeis('⚠️ Selecione ao menos um artigo para gerar o PDF.');
+      return;
+    }
+    iniciarEscopoExportacao(filtroLeiId || null);
+    const escopoInicial = obterEscopoExportacaoEfetivo();
+    const totalArtigos = contarArtigosEscopo(escopoInicial);
+    if(totalArtigos === 0){
+      window.mostrarToastLeis('⚠️ Nenhum artigo selecionado nessa lei para gerar o PDF.');
       return;
     }
 
@@ -3830,16 +4060,18 @@
 
     m.innerHTML = `
       <div class="lei-drawer-backdrop" onclick="fecharModalOpcoesPDF()"></div>
-      <div class="lei-modal-box" style="max-width:580px">
+      <div class="lei-modal-box" style="max-width:620px">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px">
           <div>
             <h3 style="margin:0;font-size:16px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:6px">
               📄 Configurar Caderno Didático em PDF
             </h3>
-            <span class="muted" style="font-size:12px">Material com ${totalArtigos} artigos selecionados para <b>${escapeHtml(nomeConc)}</b></span>
+            <span class="muted" style="font-size:12px">Material com <b id="pdf-escopo-count">${totalArtigos}</b> artigo(s) selecionado(s) para <b>${escapeHtml(nomeConc)}</b></span>
           </div>
           <button class="btn ghost sm" onclick="fecharModalOpcoesPDF()" style="font-size:14px;padding:3px 8px" title="Fechar (Esc)">✕</button>
         </div>
+
+        ${montarHtmlEscopoExportacao('pdf')}
 
         <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px">
           <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer;color:var(--text)">
@@ -3880,6 +4112,7 @@
         </div>
       </div>
     `;
+    atualizarUIsEscopoExportacao();
   };
 
   window.fecharModalOpcoesPDF = function(){
@@ -3892,11 +4125,12 @@
   };
 
   window.executarGeracaoPDFDidatico = async function(){
-    const sel = window.LEIS_STATE.selecao || {};
+    const escopo = obterEscopoExportacaoEfetivo();
     const cat = window.LEIS_STATE.catalogo || [];
-    const leisComSel = Object.keys(sel).filter(id => (sel[id] || []).length > 0);
-    if(!leisComSel.length){
-      window.mostrarToastLeis('⚠️ Nenhum artigo selecionado.');
+    const leisComSel = ordenarIdsLeis(Object.keys(escopo).filter(id => (escopo[id] || []).length > 0));
+    const totalArtigos = contarArtigosEscopo(escopo);
+    if(!leisComSel.length || totalArtigos === 0){
+      window.mostrarToastLeis('⚠️ Selecione ao menos um artigo no escopo do PDF.');
       return;
     }
 
@@ -3912,13 +4146,12 @@
     const c = (typeof cur === 'function') ? cur() : null;
     const nomeConc = c && c.name ? c.name : 'Concurso Público';
     const dataAtual = new Date().toLocaleDateString('pt-BR');
-    const totalArtigos = contarTotalSelecionados();
 
     let artigosHtml = '';
 
     for(const leiId of leisComSel){
       const lei = cat.find(l => l.id === leiId) || { nome: leiId, numero: '' };
-      const arts = sel[leiId] || [];
+      const arts = escopo[leiId] || [];
       const artMap = await extrairArtigosDaLeiAsync(leiId);
 
       artigosHtml += `
@@ -3972,7 +4205,7 @@
 
     const relacaoLeisText = leisComSel.map(id => {
       const l = cat.find(x => x.id === id);
-      return l ? `${l.nome} (${(sel[id]||[]).length} arts.)` : id;
+      return l ? `${l.nome} (${(escopo[id]||[]).length} arts.)` : id;
     }).join(' • ');
 
     const htmlDocument = `<!DOCTYPE html>
@@ -4209,10 +4442,18 @@
   // GERADOR DE RESUMO INTELIGENTE COM IA
   // =========================================================================
 
-  window.abrirModalOpcoesIA = function(){
-    const totalArtigos = contarTotalSelecionados();
-    if(totalArtigos === 0){
+  window.abrirModalOpcoesIA = function(filtroLeiId, preservarEscopo){
+    const totalSel = contarTotalSelecionados();
+    if(totalSel === 0){
       window.mostrarToastLeis('⚠️ Selecione ao menos um artigo para gerar o resumo.');
+      return;
+    }
+    const temEscopoAtual = preservarEscopo && window.LEIS_STATE.escopoExportacao && typeof window.LEIS_STATE.escopoExportacao === 'object';
+    if(!temEscopoAtual) iniciarEscopoExportacao(filtroLeiId || null);
+    const escopoInicial = obterEscopoExportacaoEfetivo();
+    const totalArtigos = contarArtigosEscopo(escopoInicial);
+    if(totalArtigos === 0){
+      window.mostrarToastLeis('⚠️ Nenhum artigo selecionado nesse escopo para gerar o resumo.');
       return;
     }
 
@@ -4224,9 +4465,9 @@
     }
     m.style.display = 'block';
     m.className = 'lei-modal-open';
+    window.LEIS_STATE.ultimaSintese = null;
 
     const perfil = window.LEIS_STATE.perfilIaAtivo || 'esquematizado';
-    const numBlocos = totalArtigos <= 25 ? 1 : Math.ceil(totalArtigos / 25);
     const apiKey = (window.LEIS_STATE.aiApiKey || '').trim();
     const provider = window.LEIS_STATE.aiProvider || 'gemini';
     const providerNome = provider === 'gemini' ? 'Google Gemini' : (provider === 'groq' ? 'Groq (Llama 3.3)' : 'OpenAI (ChatGPT)');
@@ -4239,7 +4480,7 @@
             <h3 style="margin:0;font-size:16px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:6px">
               ✨ Resumo & Análise com Inteligência Artificial
             </h3>
-            <span class="muted" style="font-size:12px">Transforme ${totalArtigos} artigos selecionados em sínteses, mnemônicos, questões ou tabelas</span>
+            <span class="muted" style="font-size:12px">Transforme <b id="ia-escopo-count">${totalArtigos}</b> artigo(s) selecionado(s) em sínteses, mnemônicos, questões ou tabelas</span>
           </div>
           <button class="btn ghost sm" onclick="fecharModalOpcoesIA()" style="font-size:14px;padding:3px 8px" title="Fechar (Esc)">✕</button>
         </div>
@@ -4294,6 +4535,8 @@
           </div>
         </div>
 
+        ${montarHtmlEscopoExportacao('ia')}
+
         <!-- Seletor de Perfil Didático -->
         <div style="font-size:12.5px;font-weight:700;color:var(--text);margin-bottom:8px">Escolha o Perfil Didático:</div>
         <div class="lei-ia-profiles-grid">
@@ -4315,16 +4558,7 @@
           </div>
         </div>
 
-        ${numBlocos > 1 ? `
-          <div style="background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.25);border-radius:8px;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <span style="font-size:12px;color:var(--text)"><b>Divisão em blocos (${totalArtigos} artigos):</b> selecione o bloco para processar:</span>
-            <div style="display:flex;gap:6px" id="lei-ia-blocos-selector">
-              ${Array.from({length: numBlocos}).map((_, i) => `
-                <button class="btn sm ${i===0?'active':''}" style="font-size:11px;padding:3px 8px" onclick="executarSinteseIA('${perfil}', ${i+1})">Bloco ${i+1} (${i*25+1} a ${Math.min((i+1)*25, totalArtigos)})</button>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
+        <div id="lei-ia-blocos-wrap"></div>
 
         <!-- Ações Principais -->
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
@@ -4353,6 +4587,7 @@
         </div>
       </div>
     `;
+    atualizarUIsEscopoExportacao();
   };
 
   window.fecharModalOpcoesIA = function(){
@@ -4386,14 +4621,14 @@
     window.LEIS_STATE.aiApiKey = val;
     localStorage.setItem('aprova_ai_api_key', val);
     window.mostrarToastLeis('✅ Chave de API conectada com sucesso!');
-    abrirModalOpcoesIA();
+    abrirModalOpcoesIA(null, true);
   };
 
   window.removerChaveIA = function(){
     window.LEIS_STATE.aiApiKey = '';
     localStorage.removeItem('aprova_ai_api_key');
     window.mostrarToastLeis('🗑️ Chave de API removida.');
-    abrirModalOpcoesIA();
+    abrirModalOpcoesIA(null, true);
   };
 
   window.selecionarPerfilIA = function(perfil){
@@ -4589,15 +4824,21 @@
 
     container.innerHTML = `<div class="empty"><span class="big">⏳</span>${apiKey ? `Consultando ${providerNome} em tempo real para os artigos...` : 'Sintetizando os dispositivos selecionados sob a ótica de concurso...'}</div>`;
 
-    const sel = window.LEIS_STATE.selecao || {};
+    const escopo = obterEscopoExportacaoEfetivo();
     const cat = window.LEIS_STATE.catalogo || [];
-    const leisComSel = Object.keys(sel).filter(id => (sel[id] || []).length > 0);
+    const leisComSel = ordenarIdsLeis(Object.keys(escopo).filter(id => (escopo[id] || []).length > 0));
+    const totalEscopo = contarArtigosEscopo(escopo);
+    if(!leisComSel.length || totalEscopo === 0){
+      container.innerHTML = `<div class="empty"><span class="big">⚠️</span>Nenhum artigo marcado no escopo acima. Selecione ao menos um artigo para gerar a síntese.</div>`;
+      if(actionsBar) actionsBar.style.display = 'none';
+      return;
+    }
 
     // Coleta artigos do bloco
     let todosItens = [];
     for(const leiId of leisComSel){
       const lei = cat.find(l => l.id === leiId) || { nome: leiId, numero: '' };
-      const arts = sel[leiId] || [];
+      const arts = escopo[leiId] || [];
       const artMap = await extrairArtigosDaLeiAsync(leiId);
       arts.forEach(art => {
         const item = artMap[art] || { lines: [`Art. ${art}`], rubrica: '' };
@@ -4607,6 +4848,12 @@
 
     const startIdx = (blocoNum - 1) * 25;
     const blocoItens = todosItens.slice(startIdx, startIdx + 25);
+    if(!blocoItens.length){
+      container.innerHTML = `<div class="empty"><span class="big">⚠️</span>Bloco ${blocoNum} sem artigos no escopo atual. Escolha outro bloco acima.</div>`;
+      if(actionsBar) actionsBar.style.display = 'none';
+      return;
+    }
+    window.LEIS_STATE.ultimaSintese = { perfil, blocoNum, totalArtigos: totalEscopo, artigosNoBloco: blocoItens.length };
 
     // Se houver chave de API configurada, chama a IA REAL!
     if(apiKey){
@@ -4752,14 +4999,14 @@ Responda em português brasileiro com formatação rica em Markdown (títulos, t
   };
 
   window.copiarPromptMestreIA = async function(){
-    const sel = window.LEIS_STATE.selecao || {};
+    const escopo = obterEscopoExportacaoEfetivo();
     const cat = window.LEIS_STATE.catalogo || [];
-    const leisComSel = Object.keys(sel).filter(id => (sel[id] || []).length > 0);
+    const leisComSel = ordenarIdsLeis(Object.keys(escopo).filter(id => (escopo[id] || []).length > 0));
     const perfil = window.LEIS_STATE.perfilIaAtivo || 'esquematizado';
-    const totalArtigos = contarTotalSelecionados();
+    const totalArtigos = contarArtigosEscopo(escopo);
 
-    if(!leisComSel.length){
-      window.mostrarToastLeis('⚠️ Nenhum artigo selecionado.');
+    if(!leisComSel.length || totalArtigos === 0){
+      window.mostrarToastLeis('⚠️ Nenhum artigo marcado no escopo para gerar o prompt.');
       return;
     }
 
@@ -4768,7 +5015,7 @@ Responda em português brasileiro com formatação rica em Markdown (títulos, t
     let artigosBlocoTxt = '';
     for(const leiId of leisComSel){
       const lei = cat.find(l => l.id === leiId) || { nome: leiId, numero: '' };
-      const arts = sel[leiId] || [];
+      const arts = escopo[leiId] || [];
       const artMap = await extrairArtigosDaLeiAsync(leiId);
       artigosBlocoTxt += `\n=== LEGISLAÇÃO: ${lei.nome} (${lei.numero}) ===\n`;
       arts.forEach(art => {
@@ -4834,7 +5081,10 @@ ${artigosBlocoTxt}
     const c = (typeof cur === 'function') ? cur() : null;
     const nomeConc = c && c.name ? c.name : 'Concurso Público';
     const dataAtual = new Date().toLocaleDateString('pt-BR');
-    const totalArtigos = contarTotalSelecionados();
+    const infoSintese = window.LEIS_STATE.ultimaSintese;
+    const totalArtigos = infoSintese && infoSintese.totalArtigos != null
+      ? infoSintese.totalArtigos
+      : contarArtigosEscopo(obterEscopoExportacaoEfetivo());
     const perfil = window.LEIS_STATE.perfilIaAtivo || 'esquematizado';
 
     const nomesPerfis = {
