@@ -4736,29 +4736,44 @@
 
   // Clientes de API para Inteligência Artificial
   async function chamarGeminiAPI(apiKey, prompt){
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: [{ text: prompt }]
-        }],
-        generationConfig: {
-          temperature: 0.3,
-          maxOutputTokens: 3500
-        }
-      })
-    });
-    if(!res.ok){
-      const err = await res.json().catch(()=>({}));
-      throw new Error(err.error?.message || `Erro HTTP ${res.status} no Gemini.`);
+    const modelos = [
+      { name: 'gemini-3.5-flash-lite', thinking: false },
+      { name: 'gemini-3.6-flash', thinking: false },
+      { name: 'gemini-2.5-flash', thinking: true }
+    ];
+    let ultimoErro = null;
+    for(const m of modelos){
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${m.name}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const generationConfig = {
+        temperature: 0.3,
+        maxOutputTokens: 3500
+      };
+      if(m.thinking) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{ text: prompt }]
+          }],
+          generationConfig
+        })
+      });
+      if(!res.ok){
+        const err = await res.json().catch(()=>({}));
+        ultimoErro = new Error(err.error?.message || `Erro HTTP ${res.status} no Gemini.`);
+        continue;
+      }
+      const data = await res.json();
+      const candidate = data.candidates?.[0];
+      const text = (candidate?.content?.parts || [])
+        .filter(p => p.text && !p.thought)
+        .map(p => p.text)
+        .join('');
+      if(text) return text;
+      ultimoErro = new Error('O Gemini não retornou resposta.');
     }
-    const data = await res.json();
-    const candidate = data.candidates?.[0];
-    const text = candidate?.content?.parts?.[0]?.text;
-    if(!text) throw new Error('O Gemini não retornou resposta.');
-    return text;
+    throw ultimoErro || new Error('O Gemini não retornou resposta.');
   }
 
   async function chamarGroqAPI(apiKey, prompt){
