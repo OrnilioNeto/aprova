@@ -1,4 +1,11 @@
 {
   "repo": "OrnilioNeto/leis",
-  "branch": "main"
+  "branch": "main",
+  "fontes_oficiais": {
+    "cf88": {
+      "tipo": "constituicao",
+      "url": "https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm",
+      "url_emenda_template": "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc{n}.htm"
+    }
+  }
 }

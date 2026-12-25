@@ -498,7 +498,7 @@ LAWS_DEF = [
 ]
 
 catalog = []
-artigo_regex = re.compile(r'^\s*\*\*(?:Art\.|Artigo)\s*([0-9]+[A-Za-z\-]*(?:-[A-Za-z0-9]+)?)[ºo\.]?\*\*', re.MULTILINE | re.IGNORECASE)
+artigo_regex = re.compile(r'^\s*\*\*(?:Art\.|Artigo)\s*([0-9]+[A-Za-z\-]*(?:-[A-Za-z0-9]+)?)\s*[ºo]?\s*\.?\s*\*\*', re.MULTILINE | re.IGNORECASE)
 
 print(f"Total laws to process: {len(LAWS_DEF)}")
 

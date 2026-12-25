@@ -679,15 +679,18 @@
     }
     const dataVerif = formatarDataCurtaLeis(reg.verificado_em || st.gerado_em);
     const repoOrigem = (st.upstream && st.upstream.repo) ? st.upstream.repo : 'repositório de origem';
+    const oficial = reg.oficial || null;
     if(reg.status === 'em_dia'){
-      const title = 'Hash do texto local igual ao arquivo do repositório de origem (' + repoOrigem + ')' + (dataVerif ? ' · verificado em ' + dataVerif : '');
+      const oficialTxt = (oficial && oficial.ultima_emenda_oficial) ? ' · Planalto confere até a EC ' + oficial.ultima_emenda_oficial : '';
+      const title = 'Hash do texto local igual ao arquivo do repositório de origem (' + repoOrigem + ')' + oficialTxt + (dataVerif ? ' · verificado em ' + dataVerif : '');
       return `<span class="chip c-green" style="font-size:11px" title="${escapeHtml(title)}">✅ Em dia${dataVerif ? ' · ' + escapeHtml(dataVerif) : ''}</span>`;
     }
     if(reg.status === 'atualizada'){
-      const title = 'O arquivo no repositório de origem mudou desde a cópia local. Abra a fonte para conferir antes de atualizar.' + (dataVerif ? ' · verificado em ' + dataVerif : '');
+      const title = (reg.detalhe || 'O arquivo no repositório de origem mudou desde a cópia local. Abra a fonte para conferir antes de atualizar.') + (dataVerif ? ' · verificado em ' + dataVerif : '');
+      const urlAlerta = (oficial && oficial.url_ultima_emenda_oficial) || reg.url_upstream;
       const label = `🟡 Possível atualização${dataVerif ? ' · ' + escapeHtml(dataVerif) : ''}`;
-      if(reg.url_upstream){
-        return `<a class="chip c-amber" style="font-size:11px;text-decoration:none" href="${escapeHtml(reg.url_upstream)}" target="_blank" rel="noopener" title="${escapeHtml(title)}">${label}</a>`;
+      if(urlAlerta){
+        return `<a class="chip c-amber" style="font-size:11px;text-decoration:none" href="${escapeHtml(urlAlerta)}" target="_blank" rel="noopener" title="${escapeHtml(title)}">${label}</a>`;
       }
       return `<span class="chip c-amber" style="font-size:11px" title="${escapeHtml(title)}">${label}</span>`;
     }
@@ -704,6 +707,12 @@
     const versao = lei.versao_texto ? ' · ' + lei.versao_texto : '';
     const title = `Data em que este texto foi baixado da fonte (snapshot local)${versao}`;
     return `<span class="chip c-none" style="font-size:11px" title="${escapeHtml(title)}">📄 Texto de ${escapeHtml(d)}</span>`;
+  }
+
+  function montarUrlArquivoLei(lei){
+    if(!lei || !lei.arquivo) return '';
+    const v = lei.origem_sha ? ('?v=' + encodeURIComponent(String(lei.origem_sha).slice(0, 12))) : '';
+    return lei.arquivo + v;
   }
 
   window.recarregarStatusLeis = async function(){
@@ -3114,7 +3123,7 @@
       if(customRaw){
         rawText = customRaw;
       } else {
-        const res = await fetch(lei.arquivo);
+        const res = await fetch(montarUrlArquivoLei(lei));
         if(!res.ok) throw new Error('HTTP ' + res.status);
         rawText = await res.text();
       }
@@ -4119,7 +4128,7 @@
       raw = custom;
     } else {
       try {
-        const res = await fetch(lei.arquivo);
+        const res = await fetch(montarUrlArquivoLei(lei));
         if(res.ok) raw = await res.text();
       } catch(e){}
     }

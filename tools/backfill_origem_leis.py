@@ -10,6 +10,7 @@ leis-br-main) e grava em assets/leis/catalogo.json:
 
 O repositorio remoto usado para verificacao fica em tools/upstream_leis.json.
 """
+import argparse
 import ast
 import hashlib
 import json
@@ -91,6 +92,10 @@ def ler_metadados(texto):
 
 
 def main():
+    parser = argparse.ArgumentParser(description='Preenche metadados de origem no catalogo a partir do acervo local.')
+    parser.add_argument('--forcar', action='store_true', help='Recalcula tambem leis que ja tem origem_sha no catalogo')
+    args = parser.parse_args()
+
     if not os.path.isdir(LEIS_SRC):
         raise SystemExit(f'Pasta de origem nao encontrada: {LEIS_SRC}')
     mapa = carregar_mapa_origens()
@@ -100,6 +105,9 @@ def main():
     atualizadas = 0
     for lei in catalogo:
         lei_id = lei.get('id')
+        if not args.forcar and lei.get('src_path') and lei.get('origem_sha'):
+            print(f'[PRESERVADO] {lei_id}: ja possui metadados de origem (use --forcar para recalcular)')
+            continue
         src_path = mapa.get(lei_id)
         if not src_path:
             print(f'[MANUAL] {lei_id}: sem src_path mapeado (lei importada manualmente)')

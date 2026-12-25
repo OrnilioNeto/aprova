@@ -1,7 +1,9 @@
-"""Verifica se as leis do Vade Mecum mudaram no repositorio de origem.
+"""Verifica se as leis do Vade Mecum mudaram no repositorio de origem ou na fonte oficial.
 
 Le assets/leis/catalogo.json e consulta, para cada lei com src_path/origem_sha,
 o SHA atual do arquivo no GitHub (repositorio definido em tools/upstream_leis.json).
+Para leis com fonte oficial configurada (ex.: cf88 no Planalto), tambem compara
+a versao da fonte oficial com a versao do texto local.
 Gera assets/leis/status.json com o resultado por lei.
 
 Uso:
@@ -16,6 +18,7 @@ Variaveis de ambiente opcionais:
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -27,6 +30,10 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG_PATH = os.path.join(BASE_DIR, 'assets', 'leis', 'catalogo.json')
 CONFIG_PATH = os.path.join(BASE_DIR, 'tools', 'upstream_leis.json')
 STATUS_PATH = os.path.join(BASE_DIR, 'assets', 'leis', 'status.json')
+
+RE_EMENDA_CONSTITUCIONAL = re.compile(
+    r'Emenda\s+Constitucional\s*n[^0-9]{0,12}(\d{1,3})', re.IGNORECASE
+)
 
 
 def agora_iso():
@@ -41,7 +48,7 @@ def carregar_config():
     repo = os.environ.get('LEIS_UPSTREAM_REPO') or cfg.get('repo') or 'ctresb/leis'
     branch = os.environ.get('LEIS_UPSTREAM_BRANCH') or cfg.get('branch') or 'main'
     token = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN') or ''
-    return repo, branch, token
+    return repo, branch, cfg, token
 
 
 def consultar_sha_remoto(repo, branch, src_path, token):
@@ -81,6 +88,81 @@ def consultar_sha_remoto(repo, branch, src_path, token):
     return '', '', ultimo_erro or 'erro desconhecido'
 
 
+def baixar_texto_oficial(url):
+    headers = {'User-Agent': 'Mozilla/5.0 (compatible; Aprova-Verificador-Leis/1.0)'}
+    ultimo_erro = ''
+    for tentativa in range(3):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                raw = resp.read()
+                charset = resp.headers.get_content_charset()
+            if not charset:
+                charset = 'cp1252' if 'planalto' in url.lower() else 'utf-8'
+            try:
+                return raw.decode(charset, 'ignore')
+            except LookupError:
+                return raw.decode('utf-8', 'ignore')
+        except Exception as e:
+            ultimo_erro = str(e)
+            if tentativa < 2:
+                time.sleep(1.5 * (tentativa + 1))
+    raise RuntimeError(ultimo_erro or 'erro desconhecido')
+
+
+def maior_emenda_constitucional(texto):
+    nums = [int(m.group(1)) for m in RE_EMENDA_CONSTITUCIONAL.finditer(texto or '')]
+    return max(nums) if nums else 0
+
+
+def verificar_fonte_oficial(lei, cfg_oficial, verificado_em):
+    """Compara a versao oficial (Planalto) com o texto local da lei."""
+    info = {
+        'tipo': cfg_oficial.get('tipo', ''),
+        'fonte': cfg_oficial.get('url', ''),
+        'verificado_em': verificado_em,
+        'ultima_emenda_oficial': None,
+        'ultima_emenda_local': None,
+        'url_ultima_emenda_oficial': '',
+        'erro': '',
+    }
+    url = cfg_oficial.get('url')
+    if not url:
+        info['erro'] = 'URL da fonte oficial nao configurada'
+        return info
+
+    local_rel = lei.get('arquivo') or ''
+    local_path = os.path.join(BASE_DIR, local_rel)
+    if not local_rel or not os.path.isfile(local_path):
+        info['erro'] = f'Arquivo local nao encontrado: {local_rel or lei.get("id")}'
+        return info
+
+    with open(local_path, 'r', encoding='utf-8', errors='ignore') as fp:
+        texto_local = fp.read()
+    local_max = maior_emenda_constitucional(texto_local)
+    info['ultima_emenda_local'] = local_max
+
+    try:
+        texto_oficial = baixar_texto_oficial(url)
+    except Exception as e:
+        info['erro'] = str(e)
+        return info
+
+    oficial_max = maior_emenda_constitucional(texto_oficial)
+    if not oficial_max:
+        info['erro'] = 'Nao foi possivel identificar a ultima emenda constitucional na fonte oficial'
+        return info
+    info['ultima_emenda_oficial'] = oficial_max
+
+    template = cfg_oficial.get('url_emenda_template')
+    if template:
+        info['url_ultima_emenda_oficial'] = template.replace('{n}', str(oficial_max))
+    elif cfg_oficial.get('tipo') == 'constituicao':
+        base = url.rsplit('/', 1)[0]
+        info['url_ultima_emenda_oficial'] = f'{base}/emendas/emc/emc{oficial_max}.htm'
+    return info
+
+
 def main():
     parser = argparse.ArgumentParser(description='Verifica atualizacoes das leis no repositorio de origem.')
     parser.add_argument('--repo', help='Repositorio upstream no formato dono/nome')
@@ -88,16 +170,16 @@ def main():
     parser.add_argument('--output', default=STATUS_PATH, help='Caminho de saida do status.json')
     args = parser.parse_args()
 
-    repo_cfg, branch_cfg, token = carregar_config()
+    repo_cfg, branch_cfg, cfg, token = carregar_config()
     repo = args.repo or repo_cfg
     branch = args.branch or branch_cfg
+    fontes_oficiais = cfg.get('fontes_oficiais') or {}
 
     with open(CATALOG_PATH, 'r', encoding='utf-8') as fp:
         catalogo = json.load(fp)
 
     verificado_em = agora_iso()
     leis_status = {}
-    resumo = {'total': len(catalogo), 'em_dia': 0, 'atualizada': 0, 'sem_origem': 0, 'erro': 0}
 
     print(f'Verificando {len(catalogo)} leis em {repo} ({branch})...')
     for lei in catalogo:
@@ -113,32 +195,58 @@ def main():
             'url_upstream': '',
             'detalhe': '',
         }
+
         if not src_path or not sha_local:
             registro['detalhe'] = 'Lei sem origem mapeada no acervo upstream (importacao manual).'
-            resumo['sem_origem'] += 1
-            leis_status[lei_id] = registro
-            print(f'[SEM ORIGEM] {lei_id}')
-            continue
-
-        sha_remoto, html_url, erro = consultar_sha_remoto(repo, branch, src_path, token)
-        if erro:
-            registro['status'] = 'erro'
-            registro['detalhe'] = erro
-            resumo['erro'] += 1
-            print(f'[ERRO] {lei_id}: {erro}')
         else:
-            registro['sha_remoto'] = sha_remoto
-            registro['url_upstream'] = html_url
-            if sha_remoto == sha_local:
-                registro['status'] = 'em_dia'
-                resumo['em_dia'] += 1
-                print(f'[OK] {lei_id}: em dia')
+            sha_remoto, html_url, erro = consultar_sha_remoto(repo, branch, src_path, token)
+            if erro:
+                registro['status'] = 'erro'
+                registro['detalhe'] = erro
             else:
-                registro['status'] = 'atualizada'
-                registro['detalhe'] = 'O arquivo no upstream tem hash diferente do snapshot local.'
-                resumo['atualizada'] += 1
-                print(f'[ATUALIZADA] {lei_id}: {sha_local[:12]} -> {sha_remoto[:12]}')
+                registro['sha_remoto'] = sha_remoto
+                registro['url_upstream'] = html_url
+                if sha_remoto == sha_local:
+                    registro['status'] = 'em_dia'
+                else:
+                    registro['status'] = 'atualizada'
+                    registro['detalhe'] = 'O arquivo no upstream tem hash diferente do snapshot local.'
+
+        cfg_oficial = fontes_oficiais.get(lei_id)
+        if cfg_oficial:
+            info_oficial = verificar_fonte_oficial(lei, cfg_oficial, verificado_em)
+            registro['oficial'] = info_oficial
+            if info_oficial.get('erro'):
+                if registro['status'] == 'em_dia':
+                    registro['status'] = 'erro'
+                    registro['detalhe'] = 'Falha ao verificar a fonte oficial: ' + info_oficial['erro']
+                elif not registro.get('detalhe'):
+                    registro['detalhe'] = 'Falha ao verificar a fonte oficial: ' + info_oficial['erro']
+            else:
+                of_max = info_oficial['ultima_emenda_oficial']
+                lc_max = info_oficial['ultima_emenda_local'] or 0
+                if of_max > lc_max:
+                    registro['status'] = 'atualizada'
+                    registro['detalhe'] = (
+                        f'Planalto ja contem a EC {of_max}; texto local vai ate a EC {lc_max}.'
+                    )
+                elif registro['status'] == 'em_dia':
+                    registro['detalhe'] = ''
+
         leis_status[lei_id] = registro
+        status_txt = registro['status']
+        if registro.get('oficial') and not registro['oficial'].get('erro'):
+            status_txt += (
+                f" (EC oficial={registro['oficial']['ultima_emenda_oficial']},"
+                f" local={registro['oficial']['ultima_emenda_local']})"
+            )
+        detalhe = f" - {registro['detalhe']}" if registro.get('detalhe') else ''
+        print(f'[{registro["status"].upper()}] {lei_id}: {status_txt}{detalhe}')
+
+    resumo = {'total': len(catalogo), 'em_dia': 0, 'atualizada': 0, 'sem_origem': 0, 'erro': 0}
+    for registro in leis_status.values():
+        st = registro.get('status', 'erro')
+        resumo[st] = resumo.get(st, 0) + 1
 
     status = {
         'gerado_em': verificado_em,

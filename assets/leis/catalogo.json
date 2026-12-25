@@ -9,19 +9,19 @@
     "icone": "📜",
     "descricao": "Normas fundamentais, direitos e garantias fundamentais, segurança pública (Art. 144) e administração pública.",
     "arquivo": "assets/leis/cf88.md",
-    "size_kb": 711.9,
+    "size_kb": 748.8,
     "fonte": "https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm",
     "urn": "",
     "src_path": "constituicao.md",
-    "origem_sha": "7640b498b022aaa94babf7772fd225f6780606e2",
-    "baixado_em": "2026-10-20",
+    "origem_sha": "aadebc1bc36a4343db24f569c6b349fd4936acff",
+    "baixado_em": "2026-12-25",
     "topicos_edital": [
       "Direitos e Garantias Fundamentais",
       "Segurança Pública (Art. 144)",
       "Administração Pública",
       "Organização dos Poderes"
     ],
-    "total_artigos": 424,
+    "total_artigos": 434,
     "artigos_amostra": [
       "1",
       "2",
@@ -189,6 +189,8 @@
       "142",
       "143",
       "144",
+      "144-A",
+      "144-B",
       "145",
       "146",
       "146-A",
@@ -218,7 +220,11 @@
       "163-A",
       "164",
       "164-A",
+      "164-B",
+      "164-C",
       "165",
+      "165-A",
+      "165-B",
       "166",
       "166-A",
       "167",
@@ -237,6 +243,7 @@
       "173",
       "174",
       "175",
+      "175-A",
       "176",
       "177",
       "178",
@@ -452,6 +459,7 @@
       "124",
       "125",
       "126",
+      "126-A",
       "127",
       "128",
       "129",
@@ -463,7 +471,9 @@
       "135",
       "136",
       "137",
-      "138"
+      "138",
+      "139",
+      "140"
     ],
     "toc": [
       {
@@ -626,7 +636,8 @@
         "level": 4,
         "title": "Seção I — DISPOSIÇÕES GERAIS"
       }
-    ]
+    ],
+    "versao_texto": "compilada (texto vigente) - inclui EC 142/2026 e EC 143/2026"
   },
   {
     "id": "cp",
