@@ -12,10 +12,13 @@ import hashlib
 import json
 import os
 import re
+import sys
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG_PATH = os.path.join(BASE_DIR, 'assets', 'leis', 'catalogo.json')
 DEST_DIR = os.path.join(BASE_DIR, 'assets', 'leis')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from leis_alteracoes import extrair_ultima_alteracao  # noqa: E402
 
 ARTIGO_REGEX = re.compile(
     r'^\s*\*\*(?:Art\.|Artigo)\s*([0-9]+[A-Za-z\-]*(?:-[A-Za-z0-9]+)?)\s*[ºo]?\s*\.?\s*\*\*',
@@ -105,6 +108,18 @@ def main():
     entrada['artigos_amostra'] = artigos[:15]
     entrada['artigos_todos'] = artigos
     entrada['toc'] = toc
+    if args.id == 'cf88':
+        entrada.pop('ultima_alteracao_em', None)
+        entrada.pop('ultima_alteracao_norma', None)
+        ultima_data, ultima_norma = '', ''
+    else:
+        ultima_data, ultima_norma = extrair_ultima_alteracao(content)
+        if ultima_data:
+            entrada['ultima_alteracao_em'] = ultima_data
+            entrada['ultima_alteracao_norma'] = ultima_norma
+        else:
+            entrada.pop('ultima_alteracao_em', None)
+            entrada.pop('ultima_alteracao_norma', None)
 
     with open(CATALOG_PATH, 'w', encoding='utf-8', newline='\n') as fp:
         json.dump(catalogo, fp, ensure_ascii=False, indent=2)
@@ -113,6 +128,7 @@ def main():
     print(
         f'[OK] {args.id}: {len(artigos)} artigos, {size_kb} KB, '
         f'sha={entrada["origem_sha"][:12]}, baixado_em={entrada.get("baixado_em", "")}'
+        + (f', ultima_alteracao={ultima_data} ({ultima_norma})' if ultima_data else '')
     )
 
 

@@ -3,6 +3,7 @@ import re
 import json
 import shutil
 import hashlib
+from leis_alteracoes import extrair_ultima_alteracao
 
 LEIS_SRC = r'C:\Users\Ornilio Neto\Documents\projetos\leis-br-main'
 DEST_DIR = r'c:\Users\Ornilio Neto\Documents\projetos\Aprova\assets\leis'
@@ -380,6 +381,11 @@ for item in LAWS_DEF:
         'artigos_todos': [a['num'] for a in articles_found],
         'toc': toc[:30] # Top 30 sections for table of contents
     }
+    if item['id'] != 'cf88':
+        ultima_em, ultima_norma = extrair_ultima_alteracao(content)
+        if ultima_em:
+            catalog_entry['ultima_alteracao_em'] = ultima_em
+            catalog_entry['ultima_alteracao_norma'] = ultima_norma
     catalog.append(catalog_entry)
     print(f"Extracted [OK] {item['id']} ({item['nome']}): {len(articles_found)} articles, {size_kb} KB, TOC: {len(toc)} sections")
 

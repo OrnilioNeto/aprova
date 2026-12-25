@@ -16,6 +16,7 @@ Variaveis de ambiente opcionais:
     GITHUB_TOKEN         token para ampliar o limite de requisicoes da API
 """
 import argparse
+import html
 import json
 import os
 import re
@@ -34,6 +35,11 @@ STATUS_PATH = os.path.join(BASE_DIR, 'assets', 'leis', 'status.json')
 RE_EMENDA_CONSTITUCIONAL = re.compile(
     r'Emenda\s+Constitucional\s*n[^0-9]{0,12}(\d{1,3})', re.IGNORECASE
 )
+MESES_PT = {
+    'janeiro': 1, 'fevereiro': 2, 'marco': 3, 'março': 3, 'abril': 4, 'maio': 5,
+    'junho': 6, 'julho': 7, 'agosto': 8, 'setembro': 9, 'outubro': 10,
+    'novembro': 11, 'dezembro': 12,
+}
 
 
 def agora_iso():
@@ -115,6 +121,26 @@ def maior_emenda_constitucional(texto):
     return max(nums) if nums else 0
 
 
+def extrair_data_emenda_constitucional(texto, numero):
+    """Le a data de promulgacao no cabecalho da pagina oficial da EC."""
+    limpo = html.unescape(re.sub(r'<[^>]+>', ' ', texto or ''))
+    limpo = re.sub(r'\s+', ' ', limpo)
+    padrao = (
+        r'EMENDA\s+CONSTITUCIONAL\s+N[ºo°º.\s]*' + str(numero) +
+        r'\s*,?\s*DE\s+(\d{1,2})\s+DE\s+([A-Za-zÀ-ÿ]+)\s+DE\s+(\d{4})'
+    )
+    m = re.search(padrao, limpo, re.IGNORECASE)
+    if not m:
+        return ''
+    mes = MESES_PT.get(m.group(2).lower())
+    if not mes:
+        return ''
+    dia, ano = int(m.group(1)), int(m.group(3))
+    if not (1 <= dia <= 31 and 1900 <= ano <= 2100):
+        return ''
+    return f'{ano:04d}-{mes:02d}-{dia:02d}'
+
+
 def verificar_fonte_oficial(lei, cfg_oficial, verificado_em):
     """Compara a versao oficial (Planalto) com o texto local da lei."""
     info = {
@@ -123,6 +149,8 @@ def verificar_fonte_oficial(lei, cfg_oficial, verificado_em):
         'verificado_em': verificado_em,
         'ultima_emenda_oficial': None,
         'ultima_emenda_local': None,
+        'ultima_emenda_data': '',
+        'ultima_emenda_norma': '',
         'url_ultima_emenda_oficial': '',
         'erro': '',
     }
@@ -160,6 +188,20 @@ def verificar_fonte_oficial(lei, cfg_oficial, verificado_em):
     elif cfg_oficial.get('tipo') == 'constituicao':
         base = url.rsplit('/', 1)[0]
         info['url_ultima_emenda_oficial'] = f'{base}/emendas/emc/emc{oficial_max}.htm'
+
+    url_emenda = info['url_ultima_emenda_oficial']
+    if url_emenda:
+        try:
+            texto_emenda = baixar_texto_oficial(url_emenda)
+        except Exception as e:
+            info['erro'] = f'Falha ao obter a data oficial da EC {oficial_max}: {e}'
+            return info
+        data_emenda = extrair_data_emenda_constitucional(texto_emenda, oficial_max)
+        if not data_emenda:
+            info['erro'] = f'Nao foi possivel identificar a data oficial da EC {oficial_max}'
+            return info
+        info['ultima_emenda_data'] = data_emenda
+        info['ultima_emenda_norma'] = f'Emenda Constitucional nº {oficial_max}/{data_emenda[:4]}'
     return info
 
 

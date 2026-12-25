@@ -2,6 +2,7 @@ import os
 import re
 import json
 import hashlib
+from leis_alteracoes import extrair_ultima_alteracao
 
 # Acervo local de origem (o repositorio remoto usado na verificacao fica em tools/upstream_leis.json)
 LEIS_SRC = os.environ.get('LEIS_SRC', r'C:\Users\Ornilio Neto\Documents\projetos\leis-br-main')
@@ -619,6 +620,11 @@ for item in LAWS_DEF:
         'artigos_todos': [a['num'] for a in articles_found],
         'toc': toc[:40]
     }
+    if item['id'] != 'cf88':
+        ultima_em, ultima_norma = extrair_ultima_alteracao(content)
+        if ultima_em:
+            catalog_entry['ultima_alteracao_em'] = ultima_em
+            catalog_entry['ultima_alteracao_norma'] = ultima_norma
     catalog.append(catalog_entry)
     print(f"Extracted [OK] {item['id']} ({item['nome']}): {len(articles_found)} articles, {size_kb} KB, TOC: {len(toc)}")
 

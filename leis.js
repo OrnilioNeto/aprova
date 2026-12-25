@@ -709,6 +709,53 @@
     return `<span class="chip c-none" style="font-size:11px" title="${escapeHtml(title)}">📄 Texto de ${escapeHtml(d)}</span>`;
   }
 
+  function abreviarNormaAlteracao(norma){
+    if(!norma) return '';
+    return String(norma)
+      .replace(/^Emenda Constitucional/, 'EC')
+      .replace(/^Lei Complementar/, 'LC')
+      .replace(/^Medida Provisória/, 'MP')
+      .replace(/^Decreto-Lei/, 'DL');
+  }
+
+  function obterUltimaAlteracaoLei(lei){
+    if(!lei) return null;
+    const st = window.LEIS_STATE.statusLeis;
+    const reg = (st && st.leis) ? st.leis[lei.id] : null;
+    const of = (reg && reg.oficial) ? reg.oficial : null;
+    if(of && of.ultima_emenda_data){
+      return {
+        data: of.ultima_emenda_data,
+        norma: of.ultima_emenda_norma || ('Emenda Constitucional nº ' + of.ultima_emenda_oficial),
+        oficial: true
+      };
+    }
+    if(lei.ultima_alteracao_em){
+      return {
+        data: lei.ultima_alteracao_em,
+        norma: lei.ultima_alteracao_norma || '',
+        oficial: false
+      };
+    }
+    return null;
+  }
+
+  function renderUltimaAlteracaoChip(lei){
+    const alt = obterUltimaAlteracaoLei(lei);
+    const d = alt ? formatarDataCurtaLeis(alt.data) : '';
+    if(!d) return '';
+    const normaCurta = abreviarNormaAlteracao(alt.norma);
+    const title = 'Última alteração da lei: ' + d + (alt.norma ? ' · ' + alt.norma : '') +
+      (alt.oficial ? ' — data oficial conferida na página da emenda' : ' — extraída das notas de alteração do texto compilado');
+    const label = `✏️ Última alteração: ${escapeHtml(d)}${normaCurta ? ' · ' + escapeHtml(normaCurta) : ''}`;
+    const reg = window.LEIS_STATE.statusLeis && window.LEIS_STATE.statusLeis.leis ? window.LEIS_STATE.statusLeis.leis[lei.id] : null;
+    const urlOficial = (alt.oficial && reg && reg.oficial) ? reg.oficial.url_ultima_emenda_oficial : '';
+    if(urlOficial){
+      return `<a class="chip c-none" style="font-size:11px;text-decoration:none" href="${escapeHtml(urlOficial)}" target="_blank" rel="noopener" title="${escapeHtml(title)}">${label}</a>`;
+    }
+    return `<span class="chip c-none" style="font-size:11px" title="${escapeHtml(title)}">${label}</span>`;
+  }
+
   function montarUrlArquivoLei(lei){
     if(!lei || !lei.arquivo) return '';
     const v = lei.origem_sha ? ('?v=' + encodeURIComponent(String(lei.origem_sha).slice(0, 12))) : '';
@@ -897,7 +944,7 @@
           <div>
             <b style="font-size:14px;color:var(--text);display:block">${escapeHtml(lei.nome)}</b>
             <span class="muted" style="font-size:11px">${escapeHtml(lei.numero)} · ${lei.total_artigos} artigos${progTxt}</span>
-            <div class="chips" style="margin-top:4px">${renderStatusLeiBadge(lei)}${renderSnapshotLeiChip(lei)}</div>
+            <div class="chips" style="margin-top:4px">${renderStatusLeiBadge(lei)}${renderSnapshotLeiChip(lei)}${renderUltimaAlteracaoChip(lei)}</div>
           </div>
         </div>
         <button class="btn sm" style="background:#2563eb;color:#fff;font-weight:700">${r.ultimo ? 'Continuar ➔' : 'Abrir ➔'}</button>
@@ -2269,6 +2316,7 @@
               ${favCount ? `<span class="chip c-amber" style="font-size:11px">⭐ ${favCount} marcado(s)</span>` : ''}
               ${renderStatusLeiBadge(lei)}
               ${renderSnapshotLeiChip(lei)}
+              ${renderUltimaAlteracaoChip(lei)}
             </div>
             <div id="lei-card-prog-${lei.id}">${progHtml}</div>
           </div>
@@ -2973,7 +3021,7 @@
                 ${lei.icone||'⚖️'} ${escapeHtml(lei.nome)}
               </h3>
               <span class="muted" style="font-size:11px">${escapeHtml(lei.numero)} · 📜 ${lei.total_artigos} artigos · <span style="color:var(--accent);font-weight:700">${favsCount} marcado(s)</span></span>
-              <div class="chips" style="margin-top:4px">${renderStatusLeiBadge(lei)}${renderSnapshotLeiChip(lei)}</div>
+              <div class="chips" style="margin-top:4px">${renderStatusLeiBadge(lei)}${renderSnapshotLeiChip(lei)}${renderUltimaAlteracaoChip(lei)}</div>
             </div>
           </div>
 
