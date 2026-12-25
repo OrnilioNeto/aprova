@@ -1,5 +1,5 @@
 {
-  "gerado_em": "2026-12-25T14:13:54Z",
+  "gerado_em": "2026-12-25T14:19:31Z",
   "upstream": {
     "repo": "OrnilioNeto/leis",
     "branch": "main"
@@ -14,7 +14,7 @@
   "leis": {
     "cf88": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "7640b498b022aaa94babf7772fd225f6780606e2",
       "sha_remoto": "7640b498b022aaa94babf7772fd225f6780606e2",
       "src_path": "constituicao.md",
@@ -23,7 +23,7 @@
     },
     "cp": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "dbfa635ac67308be4298a619a8cb2c0a02d5dfcb",
       "sha_remoto": "dbfa635ac67308be4298a619a8cb2c0a02d5dfcb",
       "src_path": "federal/decretos-lei/1940/del-2848-1940-12-07.md",
@@ -32,7 +32,7 @@
     },
     "cpp": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "b0967a7baeaaf2c7cce1c85ce9cadfe01b6943a1",
       "sha_remoto": "b0967a7baeaaf2c7cce1c85ce9cadfe01b6943a1",
       "src_path": "federal/decretos-lei/1941/del-3689-1941-10-03.md",
@@ -41,7 +41,7 @@
     },
     "lep": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "1c14b48eeedba89b66710a6f6c99fc5f2cf7c380",
       "sha_remoto": "1c14b48eeedba89b66710a6f6c99fc5f2cf7c380",
       "src_path": "federal/leis-ordinarias/1984/lei-7210-1984-07-11.md",
@@ -50,7 +50,7 @@
     },
     "temporaria": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "068bcd8f099691715fbde1bcff36c3384aacc79a",
       "sha_remoto": "068bcd8f099691715fbde1bcff36c3384aacc79a",
       "src_path": "federal/leis-ordinarias/1989/lei-7960-1989-12-21.md",
@@ -59,7 +59,7 @@
     },
     "jecrim": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "f5fe3999a295a2545a499715f68f95ac5e74a163",
       "sha_remoto": "f5fe3999a295a2545a499715f68f95ac5e74a163",
       "src_path": "federal/leis-ordinarias/1995/lei-9099-1995-09-26.md",
@@ -68,7 +68,7 @@
     },
     "abuso": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "84bf42e49bdc68904f1837279c8137977d8fd1e1",
       "sha_remoto": "84bf42e49bdc68904f1837279c8137977d8fd1e1",
       "src_path": "federal/leis-ordinarias/2019/lei-13869-2019-09-05.md",
@@ -77,7 +77,7 @@
     },
     "drogas": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "f172265412e699b3beed23c23a2d6b9ad945b721",
       "sha_remoto": "f172265412e699b3beed23c23a2d6b9ad945b721",
       "src_path": "federal/leis-ordinarias/2006/lei-11343-2006-08-23.md",
@@ -86,7 +86,7 @@
     },
     "hediondos": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "0138352cb89f1fb535dd2fea67b7da6ea39bf63e",
       "sha_remoto": "0138352cb89f1fb535dd2fea67b7da6ea39bf63e",
       "src_path": "federal/leis-ordinarias/1990/lei-8072-1990-07-25.md",
@@ -95,7 +95,7 @@
     },
     "tortura": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "ed7acc8a227c124cc945b108e7819922742015e6",
       "sha_remoto": "ed7acc8a227c124cc945b108e7819922742015e6",
       "src_path": "federal/leis-ordinarias/1997/lei-9455-1997-04-07.md",
@@ -104,7 +104,7 @@
     },
     "desarmamento": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "e21c4df0ab6387769ddbadb109f25e8aa2c8470d",
       "sha_remoto": "e21c4df0ab6387769ddbadb109f25e8aa2c8470d",
       "src_path": "federal/leis-ordinarias/2003/lei-10826-2003-12-22.md",
@@ -113,7 +113,7 @@
     },
     "orcrim": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "2c47d4652bbcd1e3d01befd1df45c7e29dfaa0eb",
       "sha_remoto": "2c47d4652bbcd1e3d01befd1df45c7e29dfaa0eb",
       "src_path": "federal/leis-ordinarias/2013/lei-12850-2013-08-02.md",
@@ -122,7 +122,7 @@
     },
     "mariapenha": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "4cbd527094d9fe3d4d0b072165648448b8c04fec",
       "sha_remoto": "4cbd527094d9fe3d4d0b072165648448b8c04fec",
       "src_path": "federal/leis-ordinarias/2006/lei-11340-2006-08-07.md",
@@ -131,7 +131,7 @@
     },
     "lavagem": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "2c9ec45ee6759ea9db0774da2f79f89360e98e4f",
       "sha_remoto": "2c9ec45ee6759ea9db0774da2f79f89360e98e4f",
       "src_path": "federal/leis-ordinarias/1998/lei-9613-1998-03-03.md",
@@ -140,7 +140,7 @@
     },
     "interceptacao": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "52fe24259e0c3408ac06fb7999c0439388aa9846",
       "sha_remoto": "52fe24259e0c3408ac06fb7999c0439388aa9846",
       "src_path": "federal/leis-ordinarias/1996/lei-9296-1996-07-24.md",
@@ -149,7 +149,7 @@
     },
     "ctb_penal": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "2d0506125bce46e7843037e1aa2d334ea445c990",
       "sha_remoto": "2d0506125bce46e7843037e1aa2d334ea445c990",
       "src_path": "federal/leis-ordinarias/1997/lei-9503-1997-09-23.md",
@@ -158,7 +158,7 @@
     },
     "ambientais": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "3dce52ffe9169dbf92a009df366ee1524211c1e8",
       "sha_remoto": "3dce52ffe9169dbf92a009df366ee1524211c1e8",
       "src_path": "federal/leis-ordinarias/1998/lei-9605-1998-02-12.md",
@@ -167,7 +167,7 @@
     },
     "lei8112": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "313ce5c48149a3c2b4b3863c9861eb831ffae488",
       "sha_remoto": "313ce5c48149a3c2b4b3863c9861eb831ffae488",
       "src_path": "federal/leis-ordinarias/1990/lei-8112-1990-12-11.md",
@@ -176,7 +176,7 @@
     },
     "procadm": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "a98e634049d789beab03138f68f7a8a0dab10683",
       "sha_remoto": "a98e634049d789beab03138f68f7a8a0dab10683",
       "src_path": "federal/leis-ordinarias/1999/lei-9784-1999-01-29.md",
@@ -185,7 +185,7 @@
     },
     "improbidade": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "919f8930e6a98e85dfc3490b617c3e9582fd4752",
       "sha_remoto": "919f8930e6a98e85dfc3490b617c3e9582fd4752",
       "src_path": "federal/leis-ordinarias/1992/lei-8429-1992-06-02.md",
@@ -194,7 +194,7 @@
     },
     "lai": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "3faf8ca8dd4d8f0bfcde888270f7132e4609543b",
       "sha_remoto": "3faf8ca8dd4d8f0bfcde888270f7132e4609543b",
       "src_path": "federal/leis-ordinarias/2011/lei-12527-2011-11-18.md",
@@ -203,7 +203,7 @@
     },
     "lgpd": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "3c5393eee426d971558dfafd726742bb441431ac",
       "sha_remoto": "3c5393eee426d971558dfafd726742bb441431ac",
       "src_path": "federal/leis-ordinarias/2018/lei-13709-2018-08-14.md",
@@ -212,7 +212,7 @@
     },
     "lrf": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "604f043df4ba97ba0ab1816c10179ed41e1d5656",
       "sha_remoto": "604f043df4ba97ba0ab1816c10179ed41e1d5656",
       "src_path": "federal/leis-complementares/2000/lcp-101-2000-05-04.md",
@@ -221,7 +221,7 @@
     },
     "cc": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "ec3525c73379fa7b7de3c9e0876357c7aaef5180",
       "sha_remoto": "ec3525c73379fa7b7de3c9e0876357c7aaef5180",
       "src_path": "federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
@@ -230,7 +230,7 @@
     },
     "cpc": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "6dd8422b727e6f5c62b636323967acafc21d9651",
       "sha_remoto": "6dd8422b727e6f5c62b636323967acafc21d9651",
       "src_path": "federal/leis-ordinarias/2015/lei-13105-2015-03-16.md",
@@ -239,7 +239,7 @@
     },
     "clt": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "bffb62fe33cedb353717bd1c9968bbc555bbaf7f",
       "sha_remoto": "bffb62fe33cedb353717bd1c9968bbc555bbaf7f",
       "src_path": "federal/decretos-lei/1943/del-5452-1943-05-01.md",
@@ -248,7 +248,7 @@
     },
     "ctn": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "00f3b256098a1cbda6372b8ab1c5e982859a9018",
       "sha_remoto": "00f3b256098a1cbda6372b8ab1c5e982859a9018",
       "src_path": "federal/leis-ordinarias/1966/lei-5172-1966-10-25.md",
@@ -257,7 +257,7 @@
     },
     "cdc": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "6eaf0bdb55ac988ad63c1eb391a1231ef50c6929",
       "sha_remoto": "6eaf0bdb55ac988ad63c1eb391a1231ef50c6929",
       "src_path": "federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
@@ -266,7 +266,7 @@
     },
     "eca": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "e3834e569f5d49b78477941524a96b030fe284d0",
       "sha_remoto": "e3834e569f5d49b78477941524a96b030fe284d0",
       "src_path": "federal/leis-ordinarias/1990/lei-8069-1990-07-13.md",
@@ -275,7 +275,7 @@
     },
     "idoso": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "4af92530f2a47340dc7a2e17a0e208bb8d96a60d",
       "sha_remoto": "4af92530f2a47340dc7a2e17a0e208bb8d96a60d",
       "src_path": "federal/leis-ordinarias/2003/lei-10741-2003-10-01.md",
@@ -284,7 +284,7 @@
     },
     "pcd": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "d27e4a0dd2046d458ce1274547bc24e9aee65bfd",
       "sha_remoto": "d27e4a0dd2046d458ce1274547bc24e9aee65bfd",
       "src_path": "federal/leis-ordinarias/2015/lei-13146-2015-07-06.md",
@@ -293,7 +293,7 @@
     },
     "ms": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "decf6a60b5ec5e39b94184d8a0e23d11f013754f",
       "sha_remoto": "decf6a60b5ec5e39b94184d8a0e23d11f013754f",
       "src_path": "federal/leis-ordinarias/2009/lei-12016-2009-08-07.md",
@@ -302,7 +302,7 @@
     },
     "acp": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "5eb8cc870c73b1beef9f8d71fc4226d01dd908ba",
       "sha_remoto": "5eb8cc870c73b1beef9f8d71fc4226d01dd908ba",
       "src_path": "federal/leis-ordinarias/1985/lei-7347-1985-07-24.md",
@@ -311,7 +311,7 @@
     },
     "constituicao_pe": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "1db8e40deade2073b75d455a75e0e1fdcb2f8e87",
       "sha_remoto": "1db8e40deade2073b75d455a75e0e1fdcb2f8e87",
       "src_path": "estaduais/PE/constituicao/1989/constituicao-pe-alepe-anotada.md",
@@ -320,7 +320,7 @@
     },
     "pe_pc": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "8d049172a2b7209b2a4faa79f5f84312cc4afaa9",
       "sha_remoto": "8d049172a2b7209b2a4faa79f5f84312cc4afaa9",
       "src_path": "estaduais/PE/leis-ordinarias/1972/lei-6425-1972-id11.md",
@@ -329,7 +329,7 @@
     },
     "pe_coj": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "fcfeb160a994964dfc30764d00db2e1bf79d0b37",
       "sha_remoto": "fcfeb160a994964dfc30764d00db2e1bf79d0b37",
       "src_path": "estaduais/PE/leis-complementares/2007/lc-100-2007-id3720.md",
@@ -338,7 +338,7 @@
     },
     "lei6123_pe": {
       "status": "sem_origem",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "",
       "sha_remoto": "",
       "src_path": "",
@@ -347,7 +347,7 @@
     },
     "constituicao_rn": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "7ca034442eddb44f08d6633354564737a8430557",
       "sha_remoto": "7ca034442eddb44f08d6633354564737a8430557",
       "src_path": "estaduais/RN/constituicao/1989/constituicao-rn.md",
@@ -356,7 +356,7 @@
     },
     "lc727_rn": {
       "status": "em_dia",
-      "verificado_em": "2026-12-25T14:13:54Z",
+      "verificado_em": "2026-12-25T14:19:31Z",
       "sha_local": "e4b864706bb7108fa7ee898ef0a24eaceb97ba81",
       "sha_remoto": "e4b864706bb7108fa7ee898ef0a24eaceb97ba81",
       "src_path": "estaduais/RN/leis-complementares/2022/lc-727-2022-12-14-o3f1q3dsfw.md",
