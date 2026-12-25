@@ -10,8 +10,11 @@
     "descricao": "Normas fundamentais, direitos e garantias fundamentais, segurança pública (Art. 144) e administração pública.",
     "arquivo": "assets/leis/cf88.md",
     "size_kb": 711.9,
-    "fonte": "",
+    "fonte": "https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm",
     "urn": "",
+    "src_path": "constituicao.md",
+    "origem_sha": "7640b498b022aaa94babf7772fd225f6780606e2",
+    "baixado_em": "2026-10-20",
     "topicos_edital": [
       "Direitos e Garantias Fundamentais",
       "Segurança Pública (Art. 144)",
@@ -638,6 +641,10 @@
     "size_kb": 290.6,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:decreto.lei:1940-12-07;2848",
     "urn": "urn:lex:br:federal:decreto.lei:1940-12-07;2848",
+    "src_path": "federal/decretos-lei/1940/del-2848-1940-12-07.md",
+    "origem_sha": "dbfa635ac67308be4298a619a8cb2c0a02d5dfcb",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Aplicação da Lei Penal",
       "Do Crime",
@@ -1273,6 +1280,10 @@
     "size_kb": 446.5,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:decreto.lei:1941-10-03;3689",
     "urn": "urn:lex:br:federal:decreto.lei:1941-10-03;3689",
+    "src_path": "federal/decretos-lei/1941/del-3689-1941-10-03.md",
+    "origem_sha": "b0967a7baeaaf2c7cce1c85ce9cadfe01b6943a1",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Inquérito Policial",
       "Ação Penal",
@@ -2304,6 +2315,10 @@
     "size_kb": 119.1,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1984-07-11;7210",
     "urn": "urn:lex:br:federal:lei:1984-07-11;7210",
+    "src_path": "federal/leis-ordinarias/1984/lei-7210-1984-07-11.md",
+    "origem_sha": "1c14b48eeedba89b66710a6f6c99fc5f2cf7c380",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Objetivo e Aplicação da LEP",
       "Do Condenado e do Internado",
@@ -2720,6 +2735,10 @@
     "size_kb": 5.2,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1989-12-21;7960",
     "urn": "urn:lex:br:federal:lei:1989-12-21;7960",
+    "src_path": "federal/leis-ordinarias/1989/lei-7960-1989-12-21.md",
+    "origem_sha": "068bcd8f099691715fbde1bcff36c3384aacc79a",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Prisão Temporária (Lei nº 7.960/1989)"
     ],
@@ -2757,6 +2776,10 @@
     "size_kb": 42.6,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1995-09-26;9099",
     "urn": "urn:lex:br:federal:lei:1995-09-26;9099",
+    "src_path": "federal/leis-ordinarias/1995/lei-9099-1995-09-26.md",
+    "origem_sha": "f5fe3999a295a2545a499715f68f95ac5e74a163",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Juizados Especiais Criminais (Lei nº 9.099/1995)",
       "Transação Penal",
@@ -2913,6 +2936,10 @@
     "size_kb": 20.6,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2019-09-05;13869",
     "urn": "urn:lex:br:federal:lei:2019-09-05;13869",
+    "src_path": "federal/leis-ordinarias/2019/lei-13869-2019-09-05.md",
+    "origem_sha": "84bf42e49bdc68904f1837279c8137977d8fd1e1",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Lei de Abuso de Autoridade (Lei nº 13.869/2019)"
     ],
@@ -3029,6 +3056,10 @@
     "size_kb": 82.1,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2006-08-23;11343",
     "urn": "urn:lex:br:federal:lei:2006-08-23;11343",
+    "src_path": "federal/leis-ordinarias/2006/lei-11343-2006-08-23.md",
+    "origem_sha": "f172265412e699b3beed23c23a2d6b9ad945b721",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Lei de Drogas (Lei nº 11.343/2006)",
       "Tráfico de Drogas"
@@ -3245,6 +3276,10 @@
     "size_kb": 14.9,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-07-25;8072",
     "urn": "urn:lex:br:federal:lei:1990-07-25;8072",
+    "src_path": "federal/leis-ordinarias/1990/lei-8072-1990-07-25.md",
+    "origem_sha": "0138352cb89f1fb535dd2fea67b7da6ea39bf63e",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Lei de Crimes Hediondos (Lei nº 8.072/1990)"
     ],
@@ -3302,6 +3337,10 @@
     "size_kb": 3.0,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1997-04-07;9455",
     "urn": "urn:lex:br:federal:lei:1997-04-07;9455",
+    "src_path": "federal/leis-ordinarias/1997/lei-9455-1997-04-07.md",
+    "origem_sha": "ed7acc8a227c124cc945b108e7819922742015e6",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Lei de Tortura (Lei nº 9.455/1997)"
     ],
@@ -3333,6 +3372,10 @@
     "size_kb": 42.4,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2003-12-22;10826",
     "urn": "urn:lex:br:federal:lei:2003-12-22;10826",
+    "src_path": "federal/leis-ordinarias/2003/lei-10826-2003-12-22.md",
+    "origem_sha": "e21c4df0ab6387769ddbadb109f25e8aa2c8470d",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Estatuto do Desarmamento (Lei nº 10.826/2003)"
     ],
@@ -3437,6 +3480,10 @@
     "size_kb": 38.8,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2013-08-02;12850",
     "urn": "urn:lex:br:federal:lei:2013-08-02;12850",
+    "src_path": "federal/leis-ordinarias/2013/lei-12850-2013-08-02.md",
+    "origem_sha": "2c47d4652bbcd1e3d01befd1df45c7e29dfaa0eb",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Organizações Criminosas (Lei nº 12.850/2013)",
       "Colaboração Premiada"
@@ -3526,6 +3573,10 @@
     "size_kb": 47.9,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2006-08-07;11340",
     "urn": "urn:lex:br:federal:lei:2006-08-07;11340",
+    "src_path": "federal/leis-ordinarias/2006/lei-11340-2006-08-07.md",
+    "origem_sha": "4cbd527094d9fe3d4d0b072165648448b8c04fec",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Lei Maria da Penha (Lei nº 11.340/2006)",
       "Medidas Protetivas"
@@ -3687,6 +3738,10 @@
     "size_kb": 35.7,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1998-03-03;9613",
     "urn": "urn:lex:br:federal:lei:1998-03-03;9613",
+    "src_path": "federal/leis-ordinarias/1998/lei-9613-1998-03-03.md",
+    "origem_sha": "2c9ec45ee6759ea9db0774da2f79f89360e98e4f",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Lei de Lavagem de Capitais (Lei nº 9.613/1998)"
     ],
@@ -3794,6 +3849,10 @@
     "size_kb": 8.1,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1996-07-24;9296",
     "urn": "urn:lex:br:federal:lei:1996-07-24;9296",
+    "src_path": "federal/leis-ordinarias/1996/lei-9296-1996-07-24.md",
+    "origem_sha": "52fe24259e0c3408ac06fb7999c0439388aa9846",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Interceptação Telefônica (Lei nº 9.296/1996)"
     ],
@@ -3845,6 +3904,10 @@
     "size_kb": 360.2,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1997-09-23;9503",
     "urn": "urn:lex:br:federal:lei:1997-09-23;9503",
+    "src_path": "federal/leis-ordinarias/1997/lei-9503-1997-09-23.md",
+    "origem_sha": "2d0506125bce46e7843037e1aa2d334ea445c990",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Crimes de Trânsito no CTB (Lei nº 9.503/1997)"
     ],
@@ -4363,6 +4426,10 @@
     "size_kb": 46.4,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1998-02-12;9605",
     "urn": "urn:lex:br:federal:lei:1998-02-12;9605",
+    "src_path": "federal/leis-ordinarias/1998/lei-9605-1998-02-12.md",
+    "origem_sha": "3dce52ffe9169dbf92a009df366ee1524211c1e8",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Crimes Ambientais (Lei nº 9.605/1998)"
     ],
@@ -4521,6 +4588,10 @@
     "size_kb": 159.8,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-12-11;8112",
     "urn": "urn:lex:br:federal:lei:1990-12-11;8112",
+    "src_path": "federal/leis-ordinarias/1990/lei-8112-1990-12-11.md",
+    "origem_sha": "313ce5c48149a3c2b4b3863c9861eb831ffae488",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Regime Jurídico dos Servidores Federais (Lei nº 8.112/1990)",
       "Regime Disciplinar e PAD"
@@ -4956,6 +5027,10 @@
     "size_kb": 33.9,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1999-01-29;9784",
     "urn": "urn:lex:br:federal:lei:1999-01-29;9784",
+    "src_path": "federal/leis-ordinarias/1999/lei-9784-1999-01-29.md",
+    "origem_sha": "a98e634049d789beab03138f68f7a8a0dab10683",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Processo Administrativo Federal (Lei nº 9.784/1999)"
     ],
@@ -5151,6 +5226,10 @@
     "size_kb": 61.0,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1992-06-02;8429",
     "urn": "urn:lex:br:federal:lei:1992-06-02;8429",
+    "src_path": "federal/leis-ordinarias/1992/lei-8429-1992-06-02.md",
+    "origem_sha": "919f8930e6a98e85dfc3490b617c3e9582fd4752",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Improbidade Administrativa (Lei nº 8.429/1992 atualizada)"
     ],
@@ -5254,6 +5333,10 @@
     "size_kb": 42.7,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2011-11-18;12527",
     "urn": "urn:lex:br:federal:lei:2011-11-18;12527",
+    "src_path": "federal/leis-ordinarias/2011/lei-12527-2011-11-18.md",
+    "origem_sha": "3faf8ca8dd4d8f0bfcde888270f7132e4609543b",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Lei de Acesso à Informação (Lei nº 12.527/2011)"
     ],
@@ -5364,6 +5447,10 @@
     "size_kb": 83.6,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2018-08-14;13709",
     "urn": "urn:lex:br:federal:lei:2018-08-14;13709",
+    "src_path": "federal/leis-ordinarias/2018/lei-13709-2018-08-14.md",
+    "origem_sha": "3c5393eee426d971558dfafd726742bb441431ac",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Lei Geral de Proteção de Dados (LGPD)"
     ],
@@ -5523,6 +5610,10 @@
     "size_kb": 102.5,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:2000-05-04;101",
     "urn": "urn:lex:br:federal:lei.complementar:2000-05-04;101",
+    "src_path": "federal/leis-complementares/2000/lcp-101-2000-05-04.md",
+    "origem_sha": "604f043df4ba97ba0ab1816c10179ed41e1d5656",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Lei de Responsabilidade Fiscal (LC nº 101/2000)"
     ],
@@ -5685,6 +5776,10 @@
     "size_kb": 670.9,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2002-01-10;10406",
     "urn": "urn:lex:br:federal:lei:2002-01-10;10406",
+    "src_path": "federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
+    "origem_sha": "ec3525c73379fa7b7de3c9e0876357c7aaef5180",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Direito Civil",
       "Negócio Jurídico",
@@ -7962,6 +8057,10 @@
     "size_kb": 611.2,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-03-16;13105",
     "urn": "urn:lex:br:federal:lei:2015-03-16;13105",
+    "src_path": "federal/leis-ordinarias/2015/lei-13105-2015-03-16.md",
+    "origem_sha": "6dd8422b727e6f5c62b636323967acafc21d9651",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Processo Civil",
       "Prazos Processuais",
@@ -9237,6 +9336,10 @@
     "size_kb": 680.4,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:decreto.lei:1943-05-01;5452",
     "urn": "urn:lex:br:federal:decreto.lei:1943-05-01;5452",
+    "src_path": "federal/decretos-lei/1943/del-5452-1943-05-01.md",
+    "origem_sha": "bffb62fe33cedb353717bd1c9968bbc555bbaf7f",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Direito do Trabalho",
       "Contrato de Trabalho",
@@ -10362,6 +10465,10 @@
     "size_kb": 146.0,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1966-10-25;5172",
     "urn": "urn:lex:br:federal:lei:1966-10-25;5172",
+    "src_path": "federal/leis-ordinarias/1966/lei-5172-1966-10-25.md",
+    "origem_sha": "00f3b256098a1cbda6372b8ab1c5e982859a9018",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Direito Tributário",
       "Obrigação e Crédito Tributário",
@@ -10783,6 +10890,10 @@
     "size_kb": 86.5,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-09-11;8078",
     "urn": "urn:lex:br:federal:lei:1990-09-11;8078",
+    "src_path": "federal/leis-ordinarias/1990/lei-8078-1990-09-11.md",
+    "origem_sha": "6eaf0bdb55ac988ad63c1eb391a1231ef50c6929",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Direito do Consumidor",
       "Responsabilidade pelo Vício e Fato",
@@ -11031,6 +11142,10 @@
     "size_kb": 278.6,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-07-13;8069",
     "urn": "urn:lex:br:federal:lei:1990-07-13;8069",
+    "src_path": "federal/leis-ordinarias/1990/lei-8069-1990-07-13.md",
+    "origem_sha": "e3834e569f5d49b78477941524a96b030fe284d0",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "ECA (Lei nº 8.069/1990)",
       "Medidas Socioeducativas",
@@ -11561,6 +11676,10 @@
     "size_kb": 71.1,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2003-10-01;10741",
     "urn": "urn:lex:br:federal:lei:2003-10-01;10741",
+    "src_path": "federal/leis-ordinarias/2003/lei-10741-2003-10-01.md",
+    "origem_sha": "4af92530f2a47340dc7a2e17a0e208bb8d96a60d",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Estatuto da Pessoa Idosa (Lei nº 10.741/2003)"
     ],
@@ -11838,6 +11957,10 @@
     "size_kb": 118.5,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2015-07-06;13146",
     "urn": "urn:lex:br:federal:lei:2015-07-06;13146",
+    "src_path": "federal/leis-ordinarias/2015/lei-13146-2015-07-06.md",
+    "origem_sha": "d27e4a0dd2046d458ce1274547bc24e9aee65bfd",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Estatuto da Pessoa com Deficiência (Lei nº 13.146/2015)"
     ],
@@ -12124,6 +12247,10 @@
     "size_kb": 16.3,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2009-08-07;12016",
     "urn": "urn:lex:br:federal:lei:2009-08-07;12016",
+    "src_path": "federal/leis-ordinarias/2009/lei-12016-2009-08-07.md",
+    "origem_sha": "decf6a60b5ec5e39b94184d8a0e23d11f013754f",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Mandado de Segurança (Lei nº 12.016/2009)"
     ],
@@ -12191,6 +12318,10 @@
     "size_kb": 13.0,
     "fonte": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1985-07-24;7347",
     "urn": "urn:lex:br:federal:lei:1985-07-24;7347",
+    "src_path": "federal/leis-ordinarias/1985/lei-7347-1985-07-24.md",
+    "origem_sha": "5eb8cc870c73b1beef9f8d71fc4226d01dd908ba",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "compilada (texto vigente)",
     "topicos_edital": [
       "Ação Civil Pública (Lei nº 7.347/1985)"
     ],
@@ -12252,6 +12383,10 @@
     "size_kb": 319.2,
     "fonte": "https://legis.alepe.pe.gov.br/texto.aspx?id=4937",
     "urn": "",
+    "src_path": "estaduais/PE/constituicao/1989/constituicao-pe-alepe-anotada.md",
+    "origem_sha": "1db8e40deade2073b75d455a75e0e1fdcb2f8e87",
+    "baixado_em": "2026-10-15",
+    "versao_texto": "Texto anotado da ALEPE; anotações identificadas até EC 71, de 17/06/2026; data da edição e limite global de atualização não declarados",
     "topicos_edital": [
       "Constituição do Estado de Pernambuco",
       "Segurança Pública de Pernambuco"
@@ -12753,6 +12888,10 @@
     "size_kb": 52.5,
     "fonte": "https://legis.alepe.pe.gov.br/texto.aspx?id=11&tipo=TEXTOATUALIZADO",
     "urn": "",
+    "src_path": "estaduais/PE/leis-ordinarias/1972/lei-6425-1972-id11.md",
+    "origem_sha": "8d049172a2b7209b2a4faa79f5f84312cc4afaa9",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "atualizada",
     "topicos_edital": [
       "Estatuto Policial Civil de Pernambuco (Lei nº 6.425/1972)"
     ],
@@ -12960,6 +13099,10 @@
     "size_kb": 234.5,
     "fonte": "https://legis.alepe.pe.gov.br/texto.aspx?id=3720&tipo=TEXTOATUALIZADO",
     "urn": "",
+    "src_path": "estaduais/PE/leis-complementares/2007/lc-100-2007-id3720.md",
+    "origem_sha": "fcfeb160a994964dfc30764d00db2e1bf79d0b37",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "atualizada",
     "topicos_edital": [
       "Código de Organização Judiciária de PE (LC nº 100/2007)"
     ],
@@ -13920,6 +14063,10 @@
     "size_kb": 272.1,
     "fonte": "https://www.al.rn.leg.br/documentos/Constituicao_Estadual-2023%20-%202024.pdf",
     "urn": "",
+    "src_path": "estaduais/RN/constituicao/1989/constituicao-rn.md",
+    "origem_sha": "7ca034442eddb44f08d6633354564737a8430557",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "Edição de 2024 da Assembleia Legislativa, atualizada até EC 24, de 06/03/2024; atualização vigente em 2026 não verificada",
     "topicos_edital": [
       "Constituição do Estado do Rio Grande do Norte",
       "Segurança Pública do RN"
@@ -14317,6 +14464,10 @@
     "size_kb": 7.1,
     "fonte": "https://www.al.rn.leg.br/storage/legislacao/2023/jyeifk5ugu1wnhjfa5xfo3f1q3dsfw.pdf",
     "urn": "",
+    "src_path": "estaduais/RN/leis-complementares/2022/lc-727-2022-12-14-o3f1q3dsfw.md",
+    "origem_sha": "e4b864706bb7108fa7ee898ef0a24eaceb97ba81",
+    "baixado_em": "2026-10-13",
+    "versao_texto": "PDF da Assembleia Legislativa",
     "topicos_edital": [
       "Regulamento da Polícia Penal do RN (LC nº 727/2022)"
     ],

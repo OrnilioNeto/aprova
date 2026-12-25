@@ -1,0 +1,43 @@
+name: Verificar atualizações das leis
+
+on:
+  schedule:
+    # Toda segunda-feira às 09:00 UTC (06:00 no horário de Brasília)
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: verificar-leis
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Verificar atualizações no upstream
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/verificar_atualizacoes.py
+
+      - name: Commitar status de verificação
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/leis/status.json
+          if git diff --cached --quiet; then
+            echo "Sem mudanças no status."
+          else
+            git commit -m "chore: atualiza status de verificação das leis"
+            git push
+          fi

@@ -2,6 +2,7 @@ import os
 import re
 import json
 import shutil
+import hashlib
 
 LEIS_SRC = r'C:\Users\Ornilio Neto\Documents\projetos\leis-br-main'
 DEST_DIR = r'c:\Users\Ornilio Neto\Documents\projetos\Aprova\assets\leis'
@@ -287,8 +288,9 @@ for item in LAWS_DEF:
         print(f"[WARN] File not found: {src_full}")
         continue
     
-    with open(src_full, 'r', encoding='utf-8', errors='ignore') as fp:
-        raw_text = fp.read()
+    with open(src_full, 'rb') as fp:
+        raw_bytes = fp.read()
+    raw_text = raw_bytes.decode('utf-8', 'ignore')
     
     # Process YAML frontmatter
     yaml_meta = {}
@@ -302,6 +304,19 @@ for item in LAWS_DEF:
                 if ':' in line:
                     k, v = line.split(':', 1)
                     yaml_meta[k.strip()] = v.strip().strip('"').strip("'")
+
+    baixado_em = yaml_meta.get('baixado_em', '')
+    if not baixado_em:
+        m_obtido = re.search(r'obtido em\s+(\d{4}-\d{2}-\d{2})', raw_text)
+        if m_obtido:
+            baixado_em = m_obtido.group(1)
+    fonte_lei = yaml_meta.get('fonte', '')
+    if not fonte_lei:
+        m_fonte = re.search(r'Fonte:\s*\[[^\]]*\]\((https?://[^)]+)\)', raw_text)
+        if m_fonte:
+            fonte_lei = m_fonte.group(1)
+    origem_sha = hashlib.sha1(b'blob ' + str(len(raw_bytes)).encode('ascii') + b'\x00' + raw_bytes).hexdigest()
+    src_rel = os.path.relpath(src_full, LEIS_SRC).replace('\\', '/')
 
     # Clean markdown and add article anchors
     # We will insert `<a id="art-X"></a>` before each article
@@ -353,8 +368,12 @@ for item in LAWS_DEF:
         'descricao': item['descricao'],
         'arquivo': f"assets/leis/{dest_filename}",
         'size_kb': size_kb,
-        'fonte': yaml_meta.get('fonte', ''),
+        'fonte': fonte_lei,
         'urn': yaml_meta.get('urn', ''),
+        'src_path': src_rel,
+        'origem_sha': origem_sha,
+        'baixado_em': baixado_em,
+        'versao_texto': yaml_meta.get('versao_texto', ''),
         'topicos_edital': item['topicos_edital'],
         'total_artigos': len(articles_found),
         'artigos_amostra': [a['num'] for a in articles_found[:15]],

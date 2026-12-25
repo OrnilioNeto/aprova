@@ -1,8 +1,10 @@
 import os
 import re
 import json
+import hashlib
 
-LEIS_SRC = r'C:\Users\Ornilio Neto\Documents\projetos\leis-br-main'
+# Acervo local de origem (o repositorio remoto usado na verificacao fica em tools/upstream_leis.json)
+LEIS_SRC = os.environ.get('LEIS_SRC', r'C:\Users\Ornilio Neto\Documents\projetos\leis-br-main')
 DEST_DIR = r'c:\Users\Ornilio Neto\Documents\projetos\Aprova\assets\leis'
 os.makedirs(DEST_DIR, exist_ok=True)
 
@@ -529,8 +531,9 @@ for item in LAWS_DEF:
             print(f"WARNING: File not found for {item['id']}: {item['src_path']}")
             continue
 
-    with open(src_full, 'r', encoding='utf-8', errors='ignore') as fp:
-        raw = fp.read()
+    with open(src_full, 'rb') as fp:
+        raw_bytes = fp.read()
+    raw = raw_bytes.decode('utf-8', 'ignore')
 
     # Parse YAML frontmatter
     yaml_meta = {}
@@ -543,6 +546,19 @@ for item in LAWS_DEF:
                 if ':' in line:
                     k, v = line.split(':', 1)
                     yaml_meta[k.strip()] = v.strip().strip('"').strip("'")
+
+    baixado_em = yaml_meta.get('baixado_em', '')
+    if not baixado_em:
+        m_obtido = re.search(r'obtido em\s+(\d{4}-\d{2}-\d{2})', raw)
+        if m_obtido:
+            baixado_em = m_obtido.group(1)
+    fonte_lei = yaml_meta.get('fonte', '')
+    if not fonte_lei:
+        m_fonte = re.search(r'Fonte:\s*\[[^\]]*\]\((https?://[^)]+)\)', raw)
+        if m_fonte:
+            fonte_lei = m_fonte.group(1)
+    origem_sha = hashlib.sha1(b'blob ' + str(len(raw_bytes)).encode('ascii') + b'\x00' + raw_bytes).hexdigest()
+    src_rel = os.path.relpath(src_full, LEIS_SRC).replace('\\', '/')
 
     # Clean any residual span anchors
     content = re.sub(r'<span[^>]*class=["\']lei-anchor["\'][^>]*></span>\s*', '', content)
@@ -591,8 +607,12 @@ for item in LAWS_DEF:
         'descricao': item['descricao'],
         'arquivo': f"assets/leis/{dest_filename}",
         'size_kb': size_kb,
-        'fonte': yaml_meta.get('fonte', ''),
+        'fonte': fonte_lei,
         'urn': yaml_meta.get('urn', ''),
+        'src_path': src_rel,
+        'origem_sha': origem_sha,
+        'baixado_em': baixado_em,
+        'versao_texto': yaml_meta.get('versao_texto', ''),
         'topicos_edital': item.get('topicos_edital', []),
         'total_artigos': len(articles_found),
         'artigos_amostra': [a['num'] for a in articles_found[:15]],

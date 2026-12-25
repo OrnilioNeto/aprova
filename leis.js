@@ -18,6 +18,7 @@
     termoBusca: '',
     cacheConteudo: {},
     cacheArtigosTexto: {},
+    statusLeis: null,
     favoritos: JSON.parse(localStorage.getItem('aprova_leis_favoritos') || '{}'),
     anotacoes: JSON.parse(localStorage.getItem('aprova_leis_anotacoes') || '{}'),
     historico: JSON.parse(localStorage.getItem('aprova_leis_historico') || '[]'),
@@ -644,6 +645,82 @@
     return merged;
   }
 
+  // Status da verificação de atualização das leis (assets/leis/status.json)
+  async function carregarStatusLeis(forcar){
+    if(!forcar && window.LEIS_STATE.statusLeis) return window.LEIS_STATE.statusLeis;
+    try {
+      const url = 'assets/leis/status.json' + (forcar ? ('?t=' + Date.now()) : '');
+      const res = await fetch(url, { cache: 'no-store' });
+      if(res.ok){
+        const data = await res.json();
+        if(data && typeof data === 'object' && data.leis){
+          window.LEIS_STATE.statusLeis = data;
+        }
+      }
+    } catch(e){
+      console.warn('Erro ao carregar status das leis:', e);
+    }
+    return window.LEIS_STATE.statusLeis;
+  }
+
+  function formatarDataCurtaLeis(valor){
+    if(!valor) return '';
+    const m = String(valor).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(m) return `${m[3]}/${m[2]}/${m[1]}`;
+    return String(valor);
+  }
+
+  function renderStatusLeiBadge(lei){
+    const st = window.LEIS_STATE.statusLeis;
+    if(!st || !lei) return '';
+    const reg = (st.leis && st.leis[lei.id]) || null;
+    if(!reg){
+      return `<span class="chip c-none" style="font-size:11px" title="Esta lei ainda não foi incluída na verificação automática">⚪ Não verificado</span>`;
+    }
+    const dataVerif = formatarDataCurtaLeis(reg.verificado_em || st.gerado_em);
+    const repoOrigem = (st.upstream && st.upstream.repo) ? st.upstream.repo : 'repositório de origem';
+    if(reg.status === 'em_dia'){
+      const title = 'Hash do texto local igual ao arquivo do repositório de origem (' + repoOrigem + ')' + (dataVerif ? ' · verificado em ' + dataVerif : '');
+      return `<span class="chip c-green" style="font-size:11px" title="${escapeHtml(title)}">✅ Em dia${dataVerif ? ' · ' + escapeHtml(dataVerif) : ''}</span>`;
+    }
+    if(reg.status === 'atualizada'){
+      const title = 'O arquivo no repositório de origem mudou desde a cópia local. Abra a fonte para conferir antes de atualizar.' + (dataVerif ? ' · verificado em ' + dataVerif : '');
+      const label = `🟡 Possível atualização${dataVerif ? ' · ' + escapeHtml(dataVerif) : ''}`;
+      if(reg.url_upstream){
+        return `<a class="chip c-amber" style="font-size:11px;text-decoration:none" href="${escapeHtml(reg.url_upstream)}" target="_blank" rel="noopener" title="${escapeHtml(title)}">${label}</a>`;
+      }
+      return `<span class="chip c-amber" style="font-size:11px" title="${escapeHtml(title)}">${label}</span>`;
+    }
+    if(reg.status === 'erro'){
+      return `<span class="chip c-red" style="font-size:11px" title="${escapeHtml(reg.detalhe || 'Falha ao consultar o repositório de origem')}">⚠️ Falha na verificação</span>`;
+    }
+    return `<span class="chip c-none" style="font-size:11px" title="${escapeHtml(reg.detalhe || 'Lei sem origem automática no acervo')}">⚪ Sem verificação automática</span>`;
+  }
+
+  function renderSnapshotLeiChip(lei){
+    if(!lei) return '';
+    const d = formatarDataCurtaLeis(lei.baixado_em);
+    if(!d) return '';
+    const versao = lei.versao_texto ? ' · ' + lei.versao_texto : '';
+    const title = `Data em que este texto foi baixado da fonte (snapshot local)${versao}`;
+    return `<span class="chip c-none" style="font-size:11px" title="${escapeHtml(title)}">📄 Texto de ${escapeHtml(d)}</span>`;
+  }
+
+  window.recarregarStatusLeis = async function(){
+    const st = await carregarStatusLeis(true);
+    if(typeof window.renderLeisView === 'function') await window.renderLeisView();
+    const r = st && st.resumo;
+    if(typeof window.mostrarToastLeis === 'function'){
+      if(!r){
+        window.mostrarToastLeis('⚠️ Não foi possível carregar o status de verificação das leis.');
+      } else if(Number(r.atualizada) > 0){
+        window.mostrarToastLeis(`🟡 ${Number(r.em_dia)} em dia · ${Number(r.atualizada)} com possível atualização`);
+      } else {
+        window.mostrarToastLeis(`✅ ${Number(r.em_dia)} leis verificadas e em dia`);
+      }
+    }
+  };
+
   // Obter IDs das leis ativas para o concurso atual
   window.obterLeisAtivas = function(){
     const c = (typeof cur === 'function') ? cur() : null;
@@ -811,6 +888,7 @@
           <div>
             <b style="font-size:14px;color:var(--text);display:block">${escapeHtml(lei.nome)}</b>
             <span class="muted" style="font-size:11px">${escapeHtml(lei.numero)} · ${lei.total_artigos} artigos${progTxt}</span>
+            <div class="chips" style="margin-top:4px">${renderStatusLeiBadge(lei)}${renderSnapshotLeiChip(lei)}</div>
           </div>
         </div>
         <button class="btn sm" style="background:#2563eb;color:#fff;font-weight:700">${r.ultimo ? 'Continuar ➔' : 'Abrir ➔'}</button>
@@ -2105,6 +2183,7 @@
     if(!el) return;
 
     await carregarCatalogo();
+    await carregarStatusLeis();
     window.carregarSelecao();
     const cat = window.LEIS_STATE.catalogo || [];
     const leisAtivasIds = window.obterLeisAtivas();
@@ -2179,6 +2258,8 @@
               <span class="chip c-none" style="font-size:11px">📜 ${lei.total_artigos} artigos</span>
               <span class="chip c-none" style="font-size:11px">📚 ${lei.materia}</span>
               ${favCount ? `<span class="chip c-amber" style="font-size:11px">⭐ ${favCount} marcado(s)</span>` : ''}
+              ${renderStatusLeiBadge(lei)}
+              ${renderSnapshotLeiChip(lei)}
             </div>
             <div id="lei-card-prog-${lei.id}">${progHtml}</div>
           </div>
@@ -2200,6 +2281,20 @@
     `;
 
     const nomeConcursoAtual = ((typeof cur === 'function' && cur() && cur().name) ? cur().name : 'Concurso');
+    const statusLeis = window.LEIS_STATE.statusLeis;
+    const resumoStatus = statusLeis && statusLeis.resumo ? statusLeis.resumo : null;
+    const dataStatus = statusLeis ? formatarDataCurtaLeis(statusLeis.gerado_em) : '';
+    let resumoStatusHtml = '';
+    if(statusLeis){
+      if(resumoStatus && Number(resumoStatus.atualizada) > 0){
+        resumoStatusHtml = `<span class="chip c-amber" style="font-size:11px" title="Última verificação automática das leis no repositório de origem">🟡 ${Number(resumoStatus.atualizada)} possível(is) atualização(ões)${dataStatus ? ' · verificado em ' + escapeHtml(dataStatus) : ''}</span>`;
+      } else if(resumoStatus){
+        resumoStatusHtml = `<span class="chip c-green" style="font-size:11px" title="Última verificação automática das leis no repositório de origem">✅ Leis verificadas${dataStatus ? ' em ' + escapeHtml(dataStatus) : ''}</span>`;
+      }
+      if(resumoStatus && Number(resumoStatus.erro) > 0){
+        resumoStatusHtml += `<span class="chip c-red" style="font-size:11px" title="Leis que não puderam ser verificadas no repositório de origem">⚠️ ${Number(resumoStatus.erro)} falha(s) de verificação</span>`;
+      }
+    }
 
     el.innerHTML = `
       <!-- Header do Vade Mecum com Botão de Configuração de Leis -->
@@ -2210,8 +2305,10 @@
             <span class="badge b-purple" style="font-size:12px">${leisAtivas.length} Leis Ativas</span>
           </h2>
           <span class="muted" style="font-size:12px">Configurado para: <b>${escapeHtml(nomeConcursoAtual)}</b> · Consulte artigos, acompanhe o que já leu e grife/faça anotações nos trechos importantes</span>
+          ${resumoStatusHtml ? `<div class="chips" style="margin-top:6px">${resumoStatusHtml}</div>` : ''}
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn ghost sm" onclick="recarregarStatusLeis()" title="Recarrega o status da última verificação automática das leis">🔄 Verificar atualizações</button>
           <button class="btn sm" style="background:#2563eb;color:#fff;font-weight:700" onclick="abrirConfigLeisModal()">⚙️ Selecionar Leis (${leisAtivas.length}/${cat.length})</button>
           <button class="btn ghost sm" onclick="abrirProgressoLeituraModal()">📖 Progresso de Leitura</button>
           <button class="btn ghost sm" onclick="abrirFavoritosModal()">⭐ Artigos Marcados (${contarTodosFavoritos()})</button>
@@ -2646,6 +2743,7 @@
   // HUB / SELETOR DE VADE MECUM PARA SIMULADOS E ESTUDOS
   window.abrirVadeMecumHub = async function(){
     await carregarCatalogo();
+    await carregarStatusLeis();
     const cat = window.LEIS_STATE.catalogo || [];
     const ativasIds = window.obterLeisAtivas();
     let leis = cat.filter(l => ativasIds.includes(l.id));
@@ -2819,6 +2917,7 @@
   // ABERTURA DO LEITOR DE LEIS (DRAWER / FULLSCREEN)
   window.abrirLeitorLei = async function(leiId, artigoAlvo){
     await carregarCatalogo();
+    await carregarStatusLeis();
     const lei = window.LEIS_STATE.catalogo.find(l => l.id === leiId);
     if(!lei){ window.mostrarToastLeis('⚠️ Legislação não encontrada: ' + leiId); return; }
 
@@ -2865,6 +2964,7 @@
                 ${lei.icone||'⚖️'} ${escapeHtml(lei.nome)}
               </h3>
               <span class="muted" style="font-size:11px">${escapeHtml(lei.numero)} · 📜 ${lei.total_artigos} artigos · <span style="color:var(--accent);font-weight:700">${favsCount} marcado(s)</span></span>
+              <div class="chips" style="margin-top:4px">${renderStatusLeiBadge(lei)}${renderSnapshotLeiChip(lei)}</div>
             </div>
           </div>
 
