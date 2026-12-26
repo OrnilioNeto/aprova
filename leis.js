@@ -2233,62 +2233,43 @@
     return out;
   }
 
-  // RENDERIZAÇÃO DA ABA "⚖️ VADE MECUM / LEIS"
-  window.renderLeisView = async function(){
-    const el = document.getElementById('view-leis');
-    if(!el) return;
-
-    await carregarCatalogo();
-    await carregarStatusLeis();
-    window.carregarSelecao();
+  // FILTRO E CARDS DA ABA VADE MECUM (atualização isolada do grid, sem recriar a busca)
+  function leisAtivasParaExibicao(){
     const cat = window.LEIS_STATE.catalogo || [];
-    const leisAtivasIds = window.obterLeisAtivas();
-    const filtro = window.LEIS_STATE.filtroMateria;
-    const busca = (window.LEIS_STATE.termoBusca || '').toLowerCase().trim();
+    const ids = window.obterLeisAtivas();
+    let ativas = cat.filter(l => ids.includes(l.id));
+    if(!ativas.length) ativas = cat; // Fallback se tudo desmarcado
+    return ativas;
+  }
 
-    // Filtros por matéria
-    const materiasDisponiveis = [
-      { id: 'todas', label: 'Todas as Ativas', icon: '📚' },
-      { id: 'Direito Penal', label: 'Penal', icon: '⚖️' },
-      { id: 'Direito Processual Penal', label: 'Proc. Penal', icon: '🛡️' },
-      { id: 'Execução Penal', label: 'Exec. Penal', icon: '⛓️' },
-      { id: 'Direito Constitucional', label: 'Constitucional', icon: '📜' },
-      { id: 'Direito Administrativo', label: 'Administrativo', icon: '🏛️' },
-      { id: 'Direito Civil', label: 'Civil & Processo', icon: '📖' },
-      { id: 'Direito do Trabalho', label: 'Trabalho & Trib.', icon: '👷' },
-      { id: 'Direitos Humanos', label: 'Direitos Humanos', icon: '👶' },
-      { id: 'Legislação Específica', label: 'Extravagantes', icon: '🚓' },
-      { id: 'Legislação Estadual (PE)', label: 'Leis PE', icon: '☀️' },
-      { id: 'Legislação Estadual (RN)', label: 'Leis RN', icon: '🌴' }
-    ];
+  function leiPassaNoFiltroLeis(lei, filtro, busca){
+    let matchMat = false;
+    if(filtro === 'todas') matchMat = true;
+    else if(filtro === 'Direito Civil') matchMat = (lei.materia.includes('Civil') || lei.materia.includes('Consumidor'));
+    else if(filtro === 'Direito do Trabalho') matchMat = (lei.materia.includes('Trabalho') || lei.materia.includes('Tributário') || lei.materia.includes('Financeiro'));
+    else matchMat = (lei.materia === filtro) || (lei.categoria === filtro);
+    if(!matchMat) return false;
+    if(!busca) return true;
+    const haystack = (lei.nome + ' ' + lei.numero + ' ' + lei.materia + ' ' + lei.descricao + ' ' + (lei.topicos_edital||[]).join(' ')).toLowerCase();
+    if(busca.includes('art ') || busca.includes('art.')){
+      const numArt = busca.replace(/[^0-9]/g, '');
+      if(numArt && (lei.artigos_todos||[]).includes(numArt)) return true;
+    }
+    return haystack.includes(busca);
+  }
 
-    // Leis consideradas ativas para este concurso
-    let leisAtivas = cat.filter(l => leisAtivasIds.includes(l.id));
-    if(!leisAtivas.length) leisAtivas = cat; // Fallback se tudo desmarcado
-    const leisAtivasDesconhecidas = leisAtivasIds.filter(id => !cat.some(l => l && l.id === id));
-
-    let leisFiltradas = leisAtivas.filter(lei => {
-      let matchMat = false;
-      if(filtro === 'todas') matchMat = true;
-      else if(filtro === 'Direito Civil') matchMat = (lei.materia.includes('Civil') || lei.materia.includes('Consumidor'));
-      else if(filtro === 'Direito do Trabalho') matchMat = (lei.materia.includes('Trabalho') || lei.materia.includes('Tributário') || lei.materia.includes('Financeiro'));
-      else matchMat = (lei.materia === filtro) || (lei.categoria === filtro);
-      if(!matchMat) return false;
-      if(!busca) return true;
-      const haystack = (lei.nome + ' ' + lei.numero + ' ' + lei.materia + ' ' + lei.descricao + ' ' + (lei.topicos_edital||[]).join(' ')).toLowerCase();
-      if(busca.includes('art ') || busca.includes('art.')){
-        const numArt = busca.replace(/[^0-9]/g, '');
-        if(numArt && (lei.artigos_todos||[]).includes(numArt)) return true;
-      }
-      return haystack.includes(busca);
-    });
-
-    const pillsHtml = materiasDisponiveis.map(m => {
-      const active = filtro === m.id ? 'active' : '';
-      return `<button class="chip ${active}" onclick="setFiltroLeis('${m.id}')" style="cursor:pointer;padding:6px 12px;font-size:12px">${m.icon} ${m.label}</button>`;
-    }).join('');
-
-    const cardsHtml = leisFiltradas.length ? leisFiltradas.map(lei => {
+  function renderLeisCardsHtml(leisFiltradas, busca){
+    if(!leisFiltradas.length){
+      return `
+      <div class="empty" style="grid-column:1/-1">
+        <span class="big">🔍</span>
+        Nenhuma legislação ativa encontrada para "${escapeHtml(busca)}".<br>
+        <button class="btn ghost sm" onclick="setFiltroLeis('todas');limparBuscaLeis()" style="margin-top:10px">Limpar Filtros</button>
+        <button class="btn sm" onclick="abrirConfigLeisModal()" style="margin-top:10px;margin-left:6px">⚙️ Configurar Leis Ativas</button>
+      </div>
+    `;
+    }
+    return leisFiltradas.map(lei => {
       const favCount = (window.LEIS_STATE.favoritos[lei.id] || []).length;
       const badgeCls = lei.categoria.includes('PE') ? 'b-amber' : (lei.categoria.includes('RN') ? 'b-green' : 'b-blue');
       const progHtml = renderCardProgressoLei(lei.id);
@@ -2328,14 +2309,72 @@
           </div>
         </div>
       `;
-    }).join('') : `
-      <div class="empty" style="grid-column:1/-1">
-        <span class="big">🔍</span>
-        Nenhuma legislação ativa encontrada para "${escapeHtml(busca)}".<br>
-        <button class="btn ghost sm" onclick="setFiltroLeis('todas');limparBuscaLeis()" style="margin-top:10px">Limpar Filtros</button>
-        <button class="btn sm" onclick="abrirConfigLeisModal()" style="margin-top:10px;margin-left:6px">⚙️ Configurar Leis Ativas</button>
-      </div>
-    `;
+    }).join('');
+  }
+
+  window.atualizarGridLeis = function(){
+    const grid = document.getElementById('leis-cards-grid');
+    if(!grid) return;
+    const filtro = window.LEIS_STATE.filtroMateria || 'todas';
+    const busca = (window.LEIS_STATE.termoBusca || '').toLowerCase().trim();
+    const leisAtivas = leisAtivasParaExibicao();
+    const leisFiltradas = leisAtivas.filter(lei => leiPassaNoFiltroLeis(lei, filtro, busca));
+    grid.innerHTML = renderLeisCardsHtml(leisFiltradas, busca);
+
+    const pillsWrap = document.getElementById('lei-materia-pills');
+    if(pillsWrap){
+      pillsWrap.querySelectorAll('[data-filtro-lei]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-filtro-lei') === filtro);
+      });
+    }
+    const countEl = document.getElementById('lei-result-count');
+    if(countEl){
+      countEl.textContent = `${leisFiltradas.length} de ${leisAtivas.length} leis`;
+    }
+  };
+
+  // RENDERIZAÇÃO DA ABA "⚖️ VADE MECUM / LEIS"
+  window.renderLeisView = async function(){
+    const el = document.getElementById('view-leis');
+    if(!el) return;
+
+    await carregarCatalogo();
+    await carregarStatusLeis();
+    window.carregarSelecao();
+    const cat = window.LEIS_STATE.catalogo || [];
+    const leisAtivasIds = window.obterLeisAtivas();
+    const filtro = window.LEIS_STATE.filtroMateria;
+    const busca = (window.LEIS_STATE.termoBusca || '').toLowerCase().trim();
+
+    // Filtros por matéria
+    const materiasDisponiveis = [
+      { id: 'todas', label: 'Todas as Ativas', icon: '📚' },
+      { id: 'Direito Penal', label: 'Penal', icon: '⚖️' },
+      { id: 'Direito Processual Penal', label: 'Proc. Penal', icon: '🛡️' },
+      { id: 'Execução Penal', label: 'Exec. Penal', icon: '⛓️' },
+      { id: 'Direito Constitucional', label: 'Constitucional', icon: '📜' },
+      { id: 'Direito Administrativo', label: 'Administrativo', icon: '🏛️' },
+      { id: 'Direito Civil', label: 'Civil & Processo', icon: '📖' },
+      { id: 'Direito do Trabalho', label: 'Trabalho & Trib.', icon: '👷' },
+      { id: 'Direitos Humanos', label: 'Direitos Humanos', icon: '👶' },
+      { id: 'Legislação Específica', label: 'Extravagantes', icon: '🚓' },
+      { id: 'Legislação Estadual (PE)', label: 'Leis PE', icon: '☀️' },
+      { id: 'Legislação Estadual (RN)', label: 'Leis RN', icon: '🌴' }
+    ];
+
+    // Leis consideradas ativas para este concurso
+    let leisAtivas = cat.filter(l => leisAtivasIds.includes(l.id));
+    if(!leisAtivas.length) leisAtivas = cat; // Fallback se tudo desmarcado
+    const leisAtivasDesconhecidas = leisAtivasIds.filter(id => !cat.some(l => l && l.id === id));
+
+    const leisFiltradas = leisAtivas.filter(lei => leiPassaNoFiltroLeis(lei, filtro, busca));
+
+    const pillsHtml = materiasDisponiveis.map(m => {
+      const active = filtro === m.id ? 'active' : '';
+      return `<button class="chip ${active}" data-filtro-lei="${m.id}" onclick="setFiltroLeis('${m.id}')" style="cursor:pointer;padding:6px 12px;font-size:12px">${m.icon} ${m.label}</button>`;
+    }).join('');
+
+    const cardsHtml = renderLeisCardsHtml(leisFiltradas, busca);
 
     const nomeConcursoAtual = ((typeof cur === 'function' && cur() && cur().name) ? cur().name : 'Concurso');
     const statusLeis = window.LEIS_STATE.statusLeis;
@@ -2384,9 +2423,10 @@
       <!-- Barra de Busca Rápida -->
       <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <div style="flex:1;min-width:240px;position:relative">
-          <input type="text" id="lei-search-inp" placeholder="Buscar lei ou artigo (ex: 'lep 41', 'art 121', 'abuso', 'drogas', 'tortura')..." value="${escapeHtml(window.LEIS_STATE.termoBusca||'')}" oninput="debouncedBuscaLeis(this.value)" style="padding-left:36px;font-size:14px">
+          <input type="text" id="lei-search-inp" placeholder="Buscar lei ou artigo (ex: 'lep 41', 'art 121', 'abuso', 'drogas', 'tortura')..." value="${escapeHtml(window.LEIS_STATE.termoBusca||'')}" oninput="debouncedBuscaLeis(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarLeisAgora(this.value);}" style="padding-left:36px;font-size:14px">
           <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px">🔍</span>
         </div>
+        <span id="lei-result-count" class="muted" style="font-size:12px;white-space:nowrap">${leisFiltradas.length} de ${leisAtivas.length} leis</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="btn ghost sm" onclick="pesquisarArtigoDireto('lep', '41')">⚡ LEP 41</button>
           <button class="btn ghost sm" onclick="pesquisarArtigoDireto('cp', '121')">⚡ CP 121</button>
@@ -2396,12 +2436,12 @@
       </div>
 
       <!-- Filtros por Matéria -->
-      <div class="chips" style="margin-bottom:18px;gap:8px">
+      <div class="chips" id="lei-materia-pills" style="margin-bottom:18px;gap:8px">
         ${pillsHtml}
       </div>
 
       <!-- Grid de Leis -->
-      <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px">
+      <div class="grid" id="leis-cards-grid" style="grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px">
         ${cardsHtml}
       </div>
     `;
@@ -2409,21 +2449,30 @@
 
   window.setFiltroLeis = function(materiaId){
     window.LEIS_STATE.filtroMateria = materiaId;
-    window.renderLeisView();
+    window.atualizarGridLeis();
   };
 
   let buscaTimer = null;
   window.debouncedBuscaLeis = function(val){
+    window.LEIS_STATE.termoBusca = val;
     clearTimeout(buscaTimer);
     buscaTimer = setTimeout(()=>{
-      window.LEIS_STATE.termoBusca = val;
-      window.renderLeisView();
-    }, 250);
+      window.atualizarGridLeis();
+    }, 180);
+  };
+
+  window.buscarLeisAgora = function(val){
+    if(val !== undefined) window.LEIS_STATE.termoBusca = val;
+    clearTimeout(buscaTimer);
+    window.atualizarGridLeis();
   };
 
   window.limparBuscaLeis = function(){
     window.LEIS_STATE.termoBusca = '';
-    window.renderLeisView();
+    clearTimeout(buscaTimer);
+    const inp = document.getElementById('lei-search-inp');
+    if(inp) inp.value = '';
+    window.atualizarGridLeis();
   };
 
   window.pesquisarArtigoDireto = function(leiId, artNum){
