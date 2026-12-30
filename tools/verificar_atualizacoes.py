@@ -208,7 +208,7 @@ def verificar_constituicao(lei, cfg_oficial, verificado_em):
 RE_NOTA_ALTERACAO = re.compile(
     r'(Inclu[íi]d[oa]|Reda[çc][ãa]o\s+dada|Acresc[íi]d[oa]|Revogad[oa]|Alterad[oa]|Renumerad[oa])'
     r'[^()]{0,150}?\b(Emenda\s+Constitucional|Lei\s+Complementar|Lei|Medida\s+Provis[oó]ria|Decreto-Lei|Decreto|Resolu[cç][aã]o)'
-    r'\s+n[ºo°.]*\s*([\d.]+),?\s*de\s+(\d{4})',
+    r'\s+n[ºo°.]*\s*([\d.]+),?\s*de\s+(?:\d{1,2}/\d{1,2}/)?(\d{4})',
     re.IGNORECASE,
 )
 TIPOS_NORMA = {

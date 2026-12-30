@@ -10,6 +10,10 @@
     "abuso": {
       "tipo": "planalto_lei",
       "url": "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2019/lei/l13869.htm"
+    },
+    "desarmamento": {
+      "tipo": "planalto_lei",
+      "url": "https://www.planalto.gov.br/ccivil_03/leis/2003/l10.826compilado.htm"
     }
   }
 }
