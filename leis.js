@@ -723,18 +723,28 @@
     const st = window.LEIS_STATE.statusLeis;
     const reg = (st && st.leis) ? st.leis[lei.id] : null;
     const of = (reg && reg.oficial) ? reg.oficial : null;
+    if(of && of.ultima_alteracao_data){
+      return {
+        data: of.ultima_alteracao_data,
+        norma: of.ultima_alteracao_norma || '',
+        oficial: true,
+        url: of.ultima_alteracao_url || ''
+      };
+    }
     if(of && of.ultima_emenda_data){
       return {
         data: of.ultima_emenda_data,
         norma: of.ultima_emenda_norma || ('Emenda Constitucional nº ' + of.ultima_emenda_oficial),
-        oficial: true
+        oficial: true,
+        url: of.url_ultima_emenda_oficial || ''
       };
     }
     if(lei.ultima_alteracao_em){
       return {
         data: lei.ultima_alteracao_em,
         norma: lei.ultima_alteracao_norma || '',
-        oficial: false
+        oficial: false,
+        url: ''
       };
     }
     return null;
@@ -746,12 +756,10 @@
     if(!d) return '';
     const normaCurta = abreviarNormaAlteracao(alt.norma);
     const title = 'Última alteração da lei: ' + d + (alt.norma ? ' · ' + alt.norma : '') +
-      (alt.oficial ? ' — data oficial conferida na página da emenda' : ' — extraída das notas de alteração do texto compilado');
+      (alt.oficial ? ' — data oficial conferida na fonte oficial' : ' — extraída das notas de alteração do texto compilado');
     const label = `✏️ Última alteração: ${escapeHtml(d)}${normaCurta ? ' · ' + escapeHtml(normaCurta) : ''}`;
-    const reg = window.LEIS_STATE.statusLeis && window.LEIS_STATE.statusLeis.leis ? window.LEIS_STATE.statusLeis.leis[lei.id] : null;
-    const urlOficial = (alt.oficial && reg && reg.oficial) ? reg.oficial.url_ultima_emenda_oficial : '';
-    if(urlOficial){
-      return `<a class="chip c-none" style="font-size:11px;text-decoration:none" href="${escapeHtml(urlOficial)}" target="_blank" rel="noopener" title="${escapeHtml(title)}">${label}</a>`;
+    if(alt.url){
+      return `<a class="chip c-none" style="font-size:11px;text-decoration:none" href="${escapeHtml(alt.url)}" target="_blank" rel="noopener" title="${escapeHtml(title)}">${label}</a>`;
     }
     return `<span class="chip c-none" style="font-size:11px" title="${escapeHtml(title)}">${label}</span>`;
   }

@@ -141,8 +141,8 @@ def extrair_data_emenda_constitucional(texto, numero):
     return f'{ano:04d}-{mes:02d}-{dia:02d}'
 
 
-def verificar_fonte_oficial(lei, cfg_oficial, verificado_em):
-    """Compara a versao oficial (Planalto) com o texto local da lei."""
+def verificar_constituicao(lei, cfg_oficial, verificado_em):
+    """Compara a versao oficial da Constituicao (Planalto) com o texto local."""
     info = {
         'tipo': cfg_oficial.get('tipo', ''),
         'fonte': cfg_oficial.get('url', ''),
@@ -205,6 +205,164 @@ def verificar_fonte_oficial(lei, cfg_oficial, verificado_em):
     return info
 
 
+RE_NOTA_ALTERACAO = re.compile(
+    r'(Inclu[íi]d[oa]|Reda[çc][ãa]o\s+dada|Acresc[íi]d[oa]|Revogad[oa]|Alterad[oa]|Renumerad[oa])'
+    r'[^()]{0,150}?\b(Emenda\s+Constitucional|Lei\s+Complementar|Lei|Medida\s+Provis[oó]ria|Decreto-Lei|Decreto|Resolu[cç][aã]o)'
+    r'\s+n[ºo°.]*\s*([\d.]+),?\s*de\s+(\d{4})',
+    re.IGNORECASE,
+)
+TIPOS_NORMA = {
+    'emenda constitucional': 'Emenda Constitucional',
+    'lei complementar': 'Lei Complementar',
+    'lei': 'Lei',
+    'medida provisória': 'Medida Provisória',
+    'medida provisoria': 'Medida Provisória',
+    'decreto-lei': 'Decreto-Lei',
+    'decreto': 'Decreto',
+    'resolução': 'Resolução',
+    'resolucao': 'Resolução',
+}
+PREFIXOS_DATA_NORMA = {
+    'Emenda Constitucional': r'EMENDA\s+CONSTITUCIONAL',
+    'Lei Complementar': r'LEI\s+COMPLEMENTAR',
+    'Lei': r'LEI',
+    'Medida Provisória': r'MEDIDA\s+PROVIS[OÓ]RIA',
+    'Decreto-Lei': r'DECRETO-LEI',
+    'Decreto': r'DECRETO',
+    'Resolução': r'RESOLU[CÇ][AÃ]O',
+}
+
+
+def html_para_texto(texto):
+    limpo = html.unescape(re.sub(r'<[^>]+>', ' ', texto or ''))
+    return re.sub(r'\s+', ' ', limpo)
+
+
+def extrair_alteracoes_normas(texto):
+    """Extrai notas de alteracao: {(tipo, numero, ano): 'Lei nº 14.321/2022'}."""
+    achados = {}
+    for m in RE_NOTA_ALTERACAO.finditer(texto or ''):
+        tipo = TIPOS_NORMA.get(' '.join(m.group(2).lower().split()), m.group(2))
+        numero = m.group(3).strip().rstrip('.')
+        ano = int(m.group(4))
+        achados[(tipo, numero, ano)] = f'{tipo} nº {numero}/{ano}'
+    return achados
+
+
+def achar_link_oficial(html_bruto, numero, ano):
+    for m in re.finditer(r'<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', html_bruto or '', re.I | re.S):
+        texto = html.unescape(re.sub(r'<[^>]+>', '', m.group(2)))
+        texto = re.sub(r'\s+', ' ', texto)
+        if numero in texto.replace(' ', '') and str(ano) in texto:
+            return m.group(1)
+    return ''
+
+
+def extrair_data_norma_oficial(texto, tipo, numero):
+    limpo = html_para_texto(texto)
+    prefixo = PREFIXOS_DATA_NORMA.get(tipo, re.escape(tipo))
+    num_rx = re.escape(numero).replace(r'\.', r'\.?')
+    padrao = (
+        rf'\b{prefixo}\s+N[ºo°º.\s]*{num_rx}\s*,?\s*DE\s+'
+        r'(\d{1,2})\s+DE\s+([A-Za-zÀ-ÿ]+)\s+DE\s+(\d{4})'
+    )
+    m = re.search(padrao, limpo, re.IGNORECASE)
+    if not m:
+        return ''
+    mes = MESES_PT.get(m.group(2).lower())
+    if not mes:
+        return ''
+    dia, ano = int(m.group(1)), int(m.group(3))
+    if not (1 <= dia <= 31 and 1900 <= ano <= 2100):
+        return ''
+    return f'{ano:04d}-{mes:02d}-{dia:02d}'
+
+
+def verificar_planalto_lei(lei, cfg_oficial, verificado_em):
+    """Compara as notas de alteracao do Planalto com o texto local da lei."""
+    info = {
+        'tipo': cfg_oficial.get('tipo', ''),
+        'fonte': cfg_oficial.get('url', ''),
+        'verificado_em': verificado_em,
+        'ultima_alteracao_data': '',
+        'ultima_alteracao_norma': '',
+        'ultima_alteracao_url': '',
+        'alteracoes_oficiais': [],
+        'alteracoes_faltantes': [],
+        'erro': '',
+    }
+    url = cfg_oficial.get('url')
+    if not url:
+        info['erro'] = 'URL da fonte oficial nao configurada'
+        return info
+
+    local_rel = lei.get('arquivo') or ''
+    local_path = os.path.join(BASE_DIR, local_rel)
+    if not local_rel or not os.path.isfile(local_path):
+        info['erro'] = f'Arquivo local nao encontrado: {local_rel or lei.get("id")}'
+        return info
+
+    with open(local_path, 'r', encoding='utf-8', errors='ignore') as fp:
+        texto_local = fp.read()
+
+    try:
+        html_oficial = baixar_texto_oficial(url)
+    except Exception as e:
+        info['erro'] = str(e)
+        return info
+
+    oficiais = extrair_alteracoes_normas(html_para_texto(html_oficial))
+    locais = extrair_alteracoes_normas(texto_local)
+    info['alteracoes_oficiais'] = sorted(oficiais.values())
+    info['alteracoes_faltantes'] = sorted(v for k, v in oficiais.items() if k not in locais)
+    if not oficiais:
+        return info
+
+    def chave_ordem(item):
+        (tipo, numero, ano), _ = item
+        try:
+            num_val = int(numero.replace('.', ''))
+        except ValueError:
+            num_val = 0
+        return (ano, num_val)
+
+    (tipo, numero, ano), rotulo = max(oficiais.items(), key=chave_ordem)
+    info['ultima_alteracao_norma'] = rotulo
+    href = achar_link_oficial(html_oficial, numero, ano)
+    if not href:
+        info['erro'] = f'Link oficial da ultima alteracao nao encontrado ({rotulo})'
+        return info
+    url_norma = urllib.parse.urljoin(url, href.split('#')[0])
+    info['ultima_alteracao_url'] = url_norma
+    try:
+        html_norma = baixar_texto_oficial(url_norma)
+    except Exception as e:
+        info['erro'] = f'Falha ao obter a data oficial ({rotulo}): {e}'
+        return info
+    data_norma = extrair_data_norma_oficial(html_norma, tipo, numero)
+    if not data_norma:
+        info['erro'] = f'Nao foi possivel identificar a data oficial ({rotulo})'
+        return info
+    info['ultima_alteracao_data'] = data_norma
+    info['ultima_alteracao_norma'] = f'{tipo} nº {numero}/{data_norma[:4]}'
+    return info
+
+
+def verificar_fonte_oficial(lei, cfg_oficial, verificado_em):
+    """Despacha a verificacao conforme o tipo de fonte oficial configurada."""
+    tipo = cfg_oficial.get('tipo', '')
+    if tipo == 'planalto_lei':
+        return verificar_planalto_lei(lei, cfg_oficial, verificado_em)
+    if tipo == 'constituicao':
+        return verificar_constituicao(lei, cfg_oficial, verificado_em)
+    return {
+        'tipo': tipo,
+        'fonte': cfg_oficial.get('url', ''),
+        'verificado_em': verificado_em,
+        'erro': f'Tipo de fonte oficial nao suportado: {tipo or "(vazio)"}',
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description='Verifica atualizacoes das leis no repositorio de origem.')
     parser.add_argument('--repo', help='Repositorio upstream no formato dono/nome')
@@ -264,6 +422,15 @@ def main():
                     registro['detalhe'] = 'Falha ao verificar a fonte oficial: ' + info_oficial['erro']
                 elif not registro.get('detalhe'):
                     registro['detalhe'] = 'Falha ao verificar a fonte oficial: ' + info_oficial['erro']
+            elif cfg_oficial.get('tipo') == 'planalto_lei':
+                faltantes = info_oficial.get('alteracoes_faltantes') or []
+                if faltantes:
+                    registro['status'] = 'atualizada'
+                    registro['detalhe'] = (
+                        'Planalto registra alteracao ausente no texto local: ' + ', '.join(faltantes) + '.'
+                    )
+                elif registro['status'] == 'em_dia':
+                    registro['detalhe'] = ''
             else:
                 of_max = info_oficial['ultima_emenda_oficial']
                 lc_max = info_oficial['ultima_emenda_local'] or 0
@@ -278,10 +445,16 @@ def main():
         leis_status[lei_id] = registro
         status_txt = registro['status']
         if registro.get('oficial') and not registro['oficial'].get('erro'):
-            status_txt += (
-                f" (EC oficial={registro['oficial']['ultima_emenda_oficial']},"
-                f" local={registro['oficial']['ultima_emenda_local']})"
-            )
+            of = registro['oficial']
+            if of.get('ultima_emenda_oficial') is not None:
+                status_txt += (
+                    f" (EC oficial={of['ultima_emenda_oficial']},"
+                    f" local={of['ultima_emenda_local']})"
+                )
+            elif of.get('ultima_alteracao_norma'):
+                status_txt += (
+                    f" (alteracao oficial={of.get('ultima_alteracao_data', '')} · {of['ultima_alteracao_norma']})"
+                )
         detalhe = f" - {registro['detalhe']}" if registro.get('detalhe') else ''
         print(f'[{registro["status"].upper()}] {lei_id}: {status_txt}{detalhe}')
 

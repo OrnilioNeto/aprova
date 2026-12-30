@@ -6,6 +6,10 @@
       "tipo": "constituicao",
       "url": "https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm",
       "url_emenda_template": "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc{n}.htm"
+    },
+    "abuso": {
+      "tipo": "planalto_lei",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2019/lei/l13869.htm"
     }
   }
 }

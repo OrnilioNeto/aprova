@@ -134,6 +134,20 @@ I - de pessoa que tenha decidido exercer o direito ao silêncio; ou
 
 II - de pessoa que tenha optado por ser assistida por advogado ou defensor público, sem a presença de seu patrono. *(Parágrafo único vetado pelo Presidente da República, mantido pelo Congresso Nacional e publicado na Edição Extra “A” do DOU de 27/9/2019)*
 
+**Violência Institucional** *(Incluído pela Lei nº 14.321, de 2022)*
+
+**Art. 15-A.** Submeter a vítima de infração penal ou a testemunha de crimes violentos a procedimentos desnecessários, repetitivos ou invasivos, que a leve a reviver, sem estrita necessidade: *(Incluído pela Lei nº 14.321, de 2022)*
+
+I - a situação de violência; ou *(Incluído pela Lei nº 14.321, de 2022)*
+
+II - outras situações potencialmente geradoras de sofrimento ou estigmatização: *(Incluído pela Lei nº 14.321, de 2022)*
+
+Pena - detenção, de 3 (três) meses a 1 (um) ano, e multa. *(Incluído pela Lei nº 14.321, de 2022)*
+
+**§ 1º** Se o agente público permitir que terceiro intimide a vítima de crimes violentos, gerando indevida revitimização, aplica-se a pena aumentada de 2/3 (dois terços). *(Incluído pela Lei nº 14.321, de 2022)*
+
+**§ 2º** Se o agente público intimidar a vítima de crimes violentos, gerando indevida revitimização, aplica-se a pena em dobro. *(Incluído pela Lei nº 14.321, de 2022)*
+
 **Art. 16.** Deixar de identificar-se ou identificar-se falsamente ao preso por ocasião de sua captura ou quando deva fazê-lo durante sua detenção ou prisão:
 
 Pena - detenção, de 6 (seis) meses a 2 (dois) anos, e multa.
@@ -200,7 +214,7 @@ Pena - detenção, de 1 (um) a 4 (quatro) anos, e multa.
 
 **Art. 26.** (VETADO).
 
-**Art. 27.** Requisitar instauração ou instaurar procedimento investigatório de infração penal ou administrativa, em desfavor de alguém, à falta de qualquer indício da prática de crime, de ilícito funcional ou de infração administrativa:
+**Art. 27.** Requisitar instauração ou instaurar procedimento investigatório de infração penal ou administrativa, em desfavor de alguém, à falta de qualquer indício da prática de crime, de ilícito funcional ou de infração administrativa: *(Vide ADIN 6234) (Vide ADIN 6240)*
 
 Pena - detenção, de 6 (seis) meses a 2 (dois) anos, e multa.
 
@@ -210,7 +224,7 @@ Pena - detenção, de 6 (seis) meses a 2 (dois) anos, e multa.
 
 Pena - detenção, de 1 (um) a 4 (quatro) anos, e multa.
 
-**Art. 29.** Prestar informação falsa sobre procedimento judicial, policial, fiscal ou administrativo com o fim de prejudicar interesse de investigado:
+**Art. 29.** Prestar informação falsa sobre procedimento judicial, policial, fiscal ou administrativo com o fim de prejudicar interesse de investigado: *(Vide ADIN 6234) (Vide ADIN 6240)*
 
 Pena - detenção, de 6 (seis) meses a 2 (dois) anos, e multa.
 
@@ -220,7 +234,7 @@ Pena - detenção, de 6 (seis) meses a 2 (dois) anos, e multa.
 
 Pena - detenção, de 1 (um) a 4 (quatro) anos, e multa. *(Artigo vetado pelo Presidente da República, mantido pelo Congresso Nacional e publicado na Edição Extra “A” do DOU de 27/9/2019)*
 
-**Art. 31.** Estender injustificadamente a investigação, procrastinando-a em prejuízo do investigado ou fiscalizado:
+**Art. 31.** Estender injustificadamente a investigação, procrastinando-a em prejuízo do investigado ou fiscalizado: *(Vide ADIN 6234) (Vide ADIN 6240)*
 
 Pena - detenção, de 6 (seis) meses a 2 (dois) anos, e multa.
 
